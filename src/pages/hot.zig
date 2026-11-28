@@ -73,10 +73,7 @@ pub const State = struct {
                     return err;
                 };
                 for (games, ids) |game, *id| id.* = game.id;
-                self.list.install(owned, games) catch |err| {
-                    owned.deinit();
-                    return err;
-                };
+                try self.list.install(owned, games);
                 return if (ids.len != 0) self.pending.start(.{ .stats = ids }) else .none;
             },
             .stats => {
@@ -97,18 +94,20 @@ pub const State = struct {
         return self.list.current();
     }
 
+    const preview_top = 4;
+
     fn listTop(self: *const State) u16 {
         return if (self.list.filtering) 6 else 4;
     }
 
     pub fn coverVisible(self: *const State, size: chasen.Size, store: *const config.Store) bool {
-        return self.coverCandidate() != null and table.previewRect(table.listSize(size, store), store, self.listTop(), 1) != null;
+        return self.coverCandidate() != null and table.previewRect(table.listSize(size, store), store, preview_top, 1) != null;
     }
 
     pub fn coverSurface(self: *const State, body: *chasen.Surface, store: *const config.Store) ?chasen.Surface {
         if (self.coverCandidate() == null) return null;
         var area = layout.listArea(body, store.list_width);
-        return area.child(table.previewRect(area.size(), store, self.listTop(), 1) orelse return null);
+        return area.child(table.previewRect(area.size(), store, preview_top, 1) orelse return null);
     }
 
     pub fn view(self: *const State, body: *chasen.Surface, p: display.Palette, store: *const config.Store, frame: u64) !void {
@@ -126,7 +125,7 @@ pub const State = struct {
         } else {
             try layout.position(&area, &self.list, " trending games  ★ Rating  ⚖ Weight  #Rank", p);
             const top = self.listTop();
-            const panel = table.previewRect(area.size(), store, top, 1);
+            const panel = table.previewRect(area.size(), store, preview_top, 1);
             var rows = layout.rows(&area, top, 2, if (panel) |rect| rect.col - 2 else area.size().width);
             try table.draw(&rows, &self.list, .{ .hot = &self.stats }, p, .{ .name = store.selection, .frame = frame });
         }

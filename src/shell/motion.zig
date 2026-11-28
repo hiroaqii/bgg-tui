@@ -57,7 +57,7 @@ pub const State = struct {
                     const col: u16 = @intCast(x);
                     const row: u16 = @intCast(y);
                     const cell = surface.readCell(col, row) orelse continue;
-                    if (cell.isBlank()) continue;
+                    if (cell.isBlank() and self.transition.kind != .iris) continue;
                     const changed = self.transform(cell, col, row, p, size);
                     if (!cell.eql(changed)) surface.writeCell(col, row, changed);
                 }
@@ -136,7 +136,7 @@ fn drawWipe(area: *chasen.Surface, kind: Kind, p: f32) void {
             if (x >= size.width) return;
             area.clear(.{ .col = x, .row = 0, .width = size.width - x, .height = size.height });
             if (x > 0) for (0..size.height) |y| {
-                _ = area.borrowTextAt(x, @intCast(y), "│", .{ .fg = edge });
+                _ = area.borrowTextAt(x, @intCast(y), "▌", .{ .fg = edge });
             };
         },
         .scanline => {
@@ -173,7 +173,7 @@ fn drawMovingRows(area: *chasen.Surface, kind: Kind, p: f32) void {
         if (kind == .warp) {
             const amplitude = @floor(6 * (1 - smooth(p)));
             const offset = @round(@sin(f(row) * 0.72 + p * 8) * amplitude);
-            shift(area, row, size.width, @intFromFloat(offset));
+            shift(area, row, size.width, @intFromFloat(offset), true);
         } else {
             var width = size.width;
             while (width > 0) : (width -= 1) {
@@ -186,21 +186,21 @@ fn drawMovingRows(area: *chasen.Surface, kind: Kind, p: f32) void {
                 -@as(i32, width) + @as(i32, @intFromFloat(f(width) * portion))
             else
                 @intFromFloat(f(width) * (1 - portion));
-            shift(area, row, width, offset);
+            shift(area, row, width, offset, false);
         }
     }
 }
 
 /// Traverse from the far edge, so the destination never destroys an unread
 /// source cell. Wide graphemes are drawn by the next normal frame.
-fn shift(area: *chasen.Surface, row: u16, width: u16, offset: i32) void {
+fn shift(area: *chasen.Surface, row: u16, width: u16, offset: i32, clear_spaces: bool) void {
     if (offset == 0) return;
     for (0..width) |i| {
         const dst: u16 = @intCast(if (offset > 0) width - i - 1 else i);
         const src = @as(i32, dst) - offset;
         const original = if (src >= 0 and src < width) area.readCell(@intCast(src), row) else null;
         const cell = original orelse chasen.Cell.blank;
-        area.writeCell(dst, row, if (cell.char.width == 1) cell else .blank);
+        area.writeCell(dst, row, if (cell.char.width != 1 or (clear_spaces and cell.isBlank())) .blank else cell);
     }
 }
 
@@ -306,4 +306,24 @@ test "all configured transitions accept a small surface and finish without alter
         try terminal.expectCellText(0, 0, "港");
         try terminal.expectCellText(5, 0, "G");
     }
+}
+
+test "sweep edge and unrevealed styled spaces match the terminal transitions" {
+    var terminal: chasen.testing.TestSurface = undefined;
+    try terminal.init(12, 3);
+    defer terminal.deinit();
+    var animation: State = .{};
+    animation.start("sweep", 0);
+    animation.transition.frame = animation.transition.max_frame / 2;
+    animation.draw(&terminal.surface);
+    try terminal.expectCellText(9, 0, "▌");
+
+    _ = terminal.surface.borrowTextAt(3, 1, " ", .{ .reverse = true });
+    animation.start("warp", 0);
+    animation.draw(&terminal.surface);
+    try std.testing.expect(!terminal.surface.readCell(7, 1).?.style.reverse);
+    _ = terminal.surface.borrowTextAt(0, 0, " ", .{ .reverse = true });
+    animation.start("iris", 0);
+    animation.draw(&terminal.surface);
+    try std.testing.expect(!terminal.surface.readCell(0, 0).?.style.reverse);
 }

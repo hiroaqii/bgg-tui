@@ -22,17 +22,13 @@ const collection_columns = [_]Column{.{ .width = .flex }} ++ stat_columns ++ [_]
 pub const Stats = std.AutoHashMapUnmanaged(u32, bgg.Game);
 pub const Source = union(enum) { hot: *const Stats, collection };
 
-fn rating(a: std.mem.Allocator, value: f64) ![]const u8 {
-    return if (value > 0) std.fmt.allocPrint(a, "{d:.2}", .{value}) else "-";
-}
-
 fn statCells(a: std.mem.Allocator, first_symbol: []const u8, first: f64, second_symbol: []const u8, second: f64, rank: u32, accent: chasen.Color) ![5]Cell {
     return .{
         .{ .text = first_symbol, .style = .{ .fg = accent } },
-        .{ .text = try rating(a, first) },
+        .{ .text = try catalog.ratingText(a, first) },
         .{ .text = second_symbol, .style = .{ .fg = accent } },
-        .{ .text = try rating(a, second) },
-        .{ .text = if (rank == 0) "-" else try std.fmt.allocPrint(a, "#{d}", .{rank}) },
+        .{ .text = try catalog.ratingText(a, second) },
+        .{ .text = try catalog.rankText(a, rank) },
     };
 }
 
@@ -49,7 +45,7 @@ fn cellsFor(a: std.mem.Allocator, game: bgg.Game, source: Source, accent: chasen
         .collection => {
             cells[0] = .{ .text = name };
             cells[1..6].* = try statCells(a, "♥", game.user_rating, "★", game.rating, game.rank, accent);
-            if (game.plays != 0) cells[6] = .{ .text = try std.fmt.allocPrint(a, "plays {d}", .{game.plays}) };
+            cells[6] = .{ .text = try catalog.playsText(a, game.plays) };
         },
     }
     return cells;

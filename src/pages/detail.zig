@@ -65,8 +65,8 @@ pub const State = struct {
         return @min(store.detail_width, self.dimensions.width -| 4);
     }
     fn panelWidth(self: *const State, store: *const Store) u16 {
-        const g = self.game() orelse return 0;
-        if (!store.show_images or std.mem.eql(u8, store.image_protocol, "off") or self.width(store) < 86 or self.visible(store) < 6 or (g.image.len == 0 and g.thumbnail.len == 0)) return 0;
+        if (self.game() == null) return 0;
+        if (!store.show_images or std.mem.eql(u8, store.image_protocol, "off") or self.width(store) < 86 or self.visible(store) < 6) return 0;
         return @min(28, self.width(store) / 3);
     }
     fn textWidth(self: *const State, store: *const Store) u16 {
@@ -158,4 +158,17 @@ test "detail uses the full text width when the preview cannot be displayed" {
     try store.setText(.image_protocol, "auto");
     page.dimensions.width = 89;
     try std.testing.expectEqual(@as(u16, 85), page.textWidth(&store));
+}
+
+test "a game without cover art or description keeps its reader layout" {
+    const a = std.testing.allocator;
+    var page = State.init(a);
+    defer page.deinit();
+    var store = Store.defaults(a);
+    defer store.deinit();
+    page.dimensions = .{ .width = 120, .height = 36 };
+    page.open(19);
+    try page.accept(.{ .kind = .detail, .generation = page.generation, .arena = .init(a), .data = .{ .detail = .{ .game = .{ .id = 19, .name = "Sparse" } } } }, &store);
+    try std.testing.expect(page.coverVisible(&store));
+    try std.testing.expectEqualStrings("No description available.", page.document.lines.getLast().text);
 }

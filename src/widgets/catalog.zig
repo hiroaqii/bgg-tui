@@ -52,6 +52,7 @@ pub const List = struct {
     allocator: std.mem.Allocator,
     owner: ?jobs.Reply = null,
     games: []const bgg.Game = &.{},
+    labels: []const []const u8 = &.{},
     visible: std.ArrayList(usize) = .empty,
     focus: ui.FocusList = .{},
     filter: ui.TextInput,
@@ -74,6 +75,7 @@ pub const List = struct {
         self.visible.clearRetainingCapacity();
         self.focus = .{};
         self.games = &.{};
+        self.labels = &.{};
         self.status_count = 0;
         if (self.owner) |*owner| owner.deinit();
         self.owner = null;
@@ -82,13 +84,19 @@ pub const List = struct {
         self.filter.update(.clear) catch unreachable;
     }
 
-    /// Takes ownership after capacity is available. On allocation failure
-    /// the caller still owns reply and the previous list remains usable.
+    /// Consumes the incoming reply. Prepare everything before replacing the
+    /// visible list so allocation failure preserves the previous selection.
     pub fn install(self: *List, reply: jobs.Reply, games: []const bgg.Game) !void {
+        var owned = reply;
+        errdefer owned.deinit();
+        const a = owned.arena.allocator();
+        const labels = try a.alloc([]const u8, games.len);
+        for (games, labels) |game, *text| text.* = try filterLabel(a, game, reply.kind);
         try self.visible.ensureTotalCapacity(self.allocator, games.len);
         self.reset();
-        self.owner = reply;
+        self.owner = owned;
         self.games = games;
+        self.labels = labels;
         self.rebuild();
     }
 
@@ -99,7 +107,7 @@ pub const List = struct {
         for (self.games, 0..) |game, source| {
             if (self.status_mask != 0 and self.status_mask & game.status == 0) continue;
             self.status_count += 1;
-            if (self.filtering and std.ascii.findIgnoreCase(game.name, needle) == null) continue;
+            if (self.filtering and std.ascii.findIgnoreCase(self.labels[source], needle) == null) continue;
             self.visible.appendAssumeCapacity(source);
         }
         if (self.alphabetical) std.mem.sort(usize, self.visible.items, self.games, lessName);
@@ -154,6 +162,29 @@ pub fn gameLabel(a: std.mem.Allocator, game: bgg.Game) ![]const u8 {
     return std.fmt.allocPrint(a, "{s} ({s})", .{ game.name, game.year });
 }
 
+pub fn ratingText(a: std.mem.Allocator, value: f64) ![]const u8 {
+    return if (value > 0) std.fmt.allocPrint(a, "{d:.2}", .{value}) else "-";
+}
+pub fn rankText(a: std.mem.Allocator, rank: u32) ![]const u8 {
+    return if (rank == 0) "-" else std.fmt.allocPrint(a, "#{d}", .{rank});
+}
+pub fn playsText(a: std.mem.Allocator, plays: u32) ![]const u8 {
+    return if (plays == 0) "" else std.fmt.allocPrint(a, "plays {d}", .{plays});
+}
+
+fn filterLabel(a: std.mem.Allocator, game: bgg.Game, kind: jobs.Kind) ![]const u8 {
+    const name = try gameLabel(a, game);
+    return switch (kind) {
+        .search => name,
+        .hot => std.fmt.allocPrint(a, "#{d:<3} {s}", .{ game.hot_rank, name }),
+        .collection => std.fmt.allocPrint(a, "{s}  ♥ {s}  ★ {s}  {s}  {s}", .{
+            name,                       try ratingText(a, game.user_rating), try ratingText(a, game.rating),
+            try rankText(a, game.rank), try playsText(a, game.plays),
+        }),
+        else => unreachable,
+    };
+}
+
 pub fn release(reply: jobs.Reply) void {
     var owned = reply;
     owned.deinit();
@@ -163,12 +194,27 @@ test "selection uses projected source IDs through sorting, status and filter" {
     var list = try List.init(std.testing.allocator, "Filter");
     defer list.deinit();
     const games = [_]bgg.Game{ .{ .id = 8, .name = "Zoo", .status = 1 }, .{ .id = 42, .name = "Alpha", .status = 3 }, .{ .id = 19, .name = "Alpine", .status = 2 } };
-    list.games = &games;
-    try list.visible.ensureTotalCapacity(list.allocator, games.len);
+    try list.install(.{ .kind = .collection, .generation = 1, .data = .{ .collection = &games }, .arena = .init(std.testing.allocator) }, &games);
     list.status_mask = 1;
     list.toggleSort();
     _ = try list.event(.{ .key_press = .{ .codepoint = '/' } });
     _ = try list.event(.{ .paste = "AL" });
     try std.testing.expectEqual(@as(usize, 1), list.visible.items.len);
     try std.testing.expectEqual(@as(u32, 42), (try list.event(.{ .key_press = .{ .codepoint = chasen.Key.enter } })).?.detail);
+}
+
+test "a filter can match years, padded Hot ranks, collection ratings and play counts" {
+    const game = bgg.Game{ .id = 42, .name = "Game", .year = "2018", .hot_rank = 1, .plays = 25, .rating = 7.14, .user_rating = 8, .rank = 42 };
+    const cases = [_]struct { kind: jobs.Kind, needle: []const u8 }{
+        .{ .kind = .search, .needle = "(2018)" },   .{ .kind = .hot, .needle = "#1   Game" },  .{ .kind = .collection, .needle = "plays 25" },
+        .{ .kind = .collection, .needle = "7.14" }, .{ .kind = .collection, .needle = "#42" },
+    };
+    var list = try List.init(std.testing.allocator, "Filter");
+    defer list.deinit();
+    for (cases) |case| {
+        try list.install(.{ .kind = case.kind, .generation = 1, .arena = .init(std.testing.allocator) }, &.{game});
+        _ = try list.event(.{ .key_press = .{ .codepoint = '/' } });
+        _ = try list.event(.{ .paste = case.needle });
+        try std.testing.expectEqual(@as(u32, 42), list.current().?.id);
+    }
 }

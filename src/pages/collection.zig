@@ -140,7 +140,6 @@ pub const State = struct {
             catalog.release(reply);
             return .none;
         }
-        errdefer catalog.release(reply);
         try self.list.install(reply, reply.data.?.collection);
         self.screen = .games;
         return .none;

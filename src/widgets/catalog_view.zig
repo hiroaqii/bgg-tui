@@ -86,7 +86,7 @@ pub fn names(area: *chasen.Surface, list: *const catalog.List, p: display.Palett
     const a = area.frameAllocator();
     const labels = try a.alloc([]const u8, range.end - range.start);
     for (labels, list.visible.items[range.start..range.end]) |*label, index| {
-        label.* = try catalog.gameLabel(a, list.games[index]);
+        label.* = list.labels[index];
     }
     var view = ui.List.init(.{ .items = labels });
     view.focus.index = list.focus.focused() -| range.start;

@@ -44,10 +44,9 @@ pub fn build(doc: *Document, thing: bgg.Thing, width: u16) !void {
     try list(doc, "Artist", thing.artists, width);
     try list(doc, "Categories", thing.categories, width);
     try list(doc, "Mechanics", thing.mechanics, width);
-    if (thing.description.len > 0) {
-        try doc.add(.{ .label = "Description" });
-        try doc.wrap(try plain(doc.allocator(), thing.description), width);
-    }
+    try doc.add(.{ .label = "Description" });
+    const description = if (thing.description.len == 0) "No description available." else try plain(doc.allocator(), thing.description);
+    try doc.wrap(description, width);
 }
 
 fn range(doc: *Document, min: u32, max: u32) ![]const u8 {
