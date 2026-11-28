@@ -1,14 +1,8 @@
-/bgg-tui
 TODO-*.md
 MEMO-*.md
 
 # OS
 .DS_Store
-
-# Go test/coverage
-*.test
-*.out
-cover.html
 
 # Zig build products and downloaded packages
 /.zig-cache/
