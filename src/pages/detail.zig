@@ -102,6 +102,9 @@ pub const State = struct {
         }
         return .none;
     }
+    pub fn coverVisible(self: *const State, store: *const Store) bool {
+        return self.panelWidth(store) != 0;
+    }
     pub fn coverSurface(self: *const State, body: *chasen.Surface, store: *const Store) ?chasen.Surface {
         const w = self.panelWidth(store);
         if (w == 0) return null;

@@ -1,6 +1,8 @@
 const std = @import("std");
 const chasen = @import("chasen");
 const Store = @import("config.zig").Store;
+const covers = @import("covers/root.zig");
+const Art = @import("shell/art.zig").Source;
 const settings = @import("pages/settings.zig");
 const motion = @import("shell/motion.zig");
 const entry = @import("pages/entry.zig");
@@ -22,6 +24,8 @@ pub const App = struct {
     settings_page: ?settings.State = null,
     transition: motion.State = .{},
     frame: u64 = 0,
+    env: ?*const std.process.Environ.Map = null,
+    covers: ?covers.Controller(Msg) = null,
     library: ?Library = null,
     reader: ?Reader = null,
     tasks: jobs.Tasks(Msg) = .{},
@@ -31,9 +35,14 @@ pub const App = struct {
         input: chasen.Event,
         reply: jobs.Reply,
         browser: browser.Result,
+        cover: covers.Msg,
 
-        pub fn deinitUndelivered(self: *Msg, _: std.mem.Allocator) void {
-            if (self.* == .reply) self.reply.deinit();
+        pub fn deinitUndelivered(self: *Msg, a: std.mem.Allocator) void {
+            switch (self.*) {
+                .reply => |*r| r.deinit(),
+                .cover => |*c| c.deinit(a),
+                else => {},
+            }
         }
     };
 
@@ -46,10 +55,12 @@ pub const App = struct {
         self.library = try Library.init(ctx.allocator());
         self.reader = Reader.init(ctx.allocator());
         self.settings_page = try settings.State.init(ctx.allocator());
+        self.covers = try covers.Controller(Msg).init(ctx.allocator(), self.env);
         if (self.needsFrames()) ctx.frame().request();
     }
 
     pub fn deinit(self: *App, _: chasen.AppDeinitContext) void {
+        if (self.covers) |*art| art.deinit();
         if (self.settings_page) |*page| page.deinit();
         if (self.reader) |*page| page.deinit();
         if (self.library) |*page| page.deinit();
@@ -71,17 +82,21 @@ pub const App = struct {
                 self.tasks.finish(&r);
                 try self.receive(r, ctx);
             },
+            .cover => |art| try self.covers.?.update(art, ctx),
             .browser => |result| self.reader.?.browserResult(result),
             .input => |event| if (event == .frame) {
                 self.frame = event.frame.index;
                 self.transition.step();
+                try self.covers.?.tick(ctx, 1);
             } else try self.input(event, ctx),
         }
         if (reveal or !std.mem.eql(u8, previous, self.location())) self.transition.start(self.store.transition, self.frame);
+        try self.covers.?.sync(ctx, self.artSource().candidate(self.reader.?.detail.dimensions, self.store), self.transition.active());
         if (self.needsFrames()) ctx.frame().request();
     }
 
     fn needsFrames(self: *const App) bool {
+        if (self.covers) |*art| if (art.needsFrames()) return true;
         if (self.help) return false;
         if (self.transition.active()) return true;
         if (self.screen == .library and self.library.?.loading()) return true;
@@ -194,6 +209,14 @@ pub const App = struct {
             .library => self.library.?.allowsHelp(),
         };
     }
+    fn artSource(self: *const App) Art {
+        if (self.help) return .none;
+        return switch (self.screen) {
+            .library => Art.catalog(&self.library.?),
+            .reader => if (!self.reader.?.in_forums) .{ .detail = &self.reader.?.detail } else .none,
+            else => .none,
+        };
+    }
     fn location(self: *const App) []const u8 {
         if (self.screen == .reader and self.reader.?.in_forums) return @tagName(self.reader.?.discussions.screen);
         return self.title();
@@ -219,6 +242,7 @@ pub const App = struct {
             .setup => try self.home.?.viewSetup(&body, palette, self.store.path != null),
             .menu => try self.home.?.viewMenuAnimated(&body, palette, self.store.token.len != 0, self.store.selection, self.frame),
         }
+        try self.artSource().view(&self.covers.?, &body, palette, border, self.store);
         try display.status(surface, version, self.title(), if (self.help) "any key: close" else if (self.allowsHelp()) "?: help" else "");
         self.transition.draw(surface);
         if (self.help) try entry.help(surface, palette, border, version);

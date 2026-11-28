@@ -7,6 +7,9 @@ pub fn build(b: *std.Build) void {
     const chasen = b.dependency("chasen", dependency_options).module("chasen");
     const ui = b.dependency("chasen_ui", dependency_options).module("chasen_ui");
     ui.addImport("chasen", chasen);
+    const graphics = b.dependency("chasen_graphics", dependency_options);
+    const adapter = graphics.module("chasen_graphics_chasen");
+    adapter.addImport("chasen", chasen);
 
     const options = b.addOptions();
     options.addOption([]const u8, "version", b.option([]const u8, "version", "Version printed by --version") orelse @import("build.zig.zon").version);
@@ -15,6 +18,8 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
         .imports = &.{
+            .{ .name = "chasen_graphics", .module = graphics.module("chasen_graphics") },
+            .{ .name = "chasen_graphics_chasen", .module = adapter },
             .{ .name = "chasen_anim", .module = b.dependency("chasen_anim", dependency_options).module("chasen_anim") },
             .{ .name = "xml", .module = b.dependency("xml", dependency_options).module("xml") },
             .{ .name = "chasen", .module = chasen },

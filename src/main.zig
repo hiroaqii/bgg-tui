@@ -17,7 +17,12 @@ pub fn main(init: std.process.Init) !void {
     }
     var store = try config.Store.load(init.gpa, init.io, init.environ_map);
     defer store.deinit();
-    try chasen.run(init, App.create(&store));
+    var app = App.create(&store);
+    app.env = init.environ_map;
+    try chasen.runWith(.{
+        .runtime = .{ .allocator = init.gpa, .io = init.io },
+        .terminal = .{ .env_map = init.environ_map, .image_path_loader = @import("chasen_graphics_chasen").decodedImagePathLoader },
+    }, app);
 }
 
 test {
