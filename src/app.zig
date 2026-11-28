@@ -115,11 +115,11 @@ pub const App = struct {
                 self.home.?.clearToken();
                 self.screen = .menu;
             },
-            .open_search => {
+            .open_search, .open_hot => {
                 self.screen = .library;
-                try self.apply(try self.library.?.enter(.search, self.store), ctx);
+                try self.apply(try self.library.?.enter(if (action == .open_hot) .hot else .search, self.store), ctx);
             },
-            .none, .open_hot, .open_collection, .open_settings => {},
+            .none, .open_collection, .open_settings => {},
         }
     }
 
