@@ -9,3 +9,9 @@ MEMO-*.md
 *.test
 *.out
 cover.html
+
+# Zig build products and downloaded packages
+/.zig-cache/
+/zig-cache/
+/zig-out/
+/zig-pkg/

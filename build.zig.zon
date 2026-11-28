@@ -1,0 +1,17 @@
+.{
+    .name = .bgg_tui,
+    .version = "0.4.0-dev",
+    .fingerprint = 0x19169d3aedcc6ad1,
+    .minimum_zig_version = "0.17.1",
+    .dependencies = .{
+        .chasen = .{
+            .url = "git+https://github.com/hiroaqii/chasen.git#4aac7b54c273fa513eeed98b377756adfa6f5d16",
+            .hash = "chasen-0.1.6-lvlHSeAbDAAVXP8Kqg01dfGFYalQSbw0pGgfdDVGRCuq",
+        },
+        .chasen_ui = .{
+            .url = "git+https://github.com/hiroaqii/chasen-ui.git#9824babf2002b9047e4080009c74f72844674b5d",
+            .hash = "chasen_ui-0.1.6-ATsSa3hWCgAQl9lVhFbtv09l-H9OB_rWYX4UjNQfC_Ai",
+        },
+    },
+    .paths = .{ "build.zig", "build.zig.zon", "src", "LICENSE", "README.md" },
+}
