@@ -4,6 +4,10 @@
     .fingerprint = 0x19169d3aedcc6ad1,
     .minimum_zig_version = "0.17.1",
     .dependencies = .{
+        .xml = .{
+            .url = "git+https://github.com/ianprime0509/zig-xml.git#4beab29d68ab308af4bd12a4fc4187c24fdad0d6",
+            .hash = "xml-0.2.2-ZTbP35N4AgAN3HBgWmBp_LAQ0MIPKW17GAGMwx4DHGYK",
+        },
         .chasen = .{
             .url = "git+https://github.com/hiroaqii/chasen.git#4aac7b54c273fa513eeed98b377756adfa6f5d16",
             .hash = "chasen-0.1.6-lvlHSeAbDAAVXP8Kqg01dfGFYalQSbw0pGgfdDVGRCuq",

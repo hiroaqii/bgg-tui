@@ -22,6 +22,7 @@ pub fn main(init: std.process.Init) !void {
 
 test {
     _ = @import("app.zig");
+    _ = @import("bgg/root.zig");
     _ = @import("config.zig");
     _ = @import("pages/entry.zig");
     _ = @import("shell/display.zig");

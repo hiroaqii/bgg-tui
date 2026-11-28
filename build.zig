@@ -15,6 +15,7 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
         .imports = &.{
+            .{ .name = "xml", .module = b.dependency("xml", dependency_options).module("xml") },
             .{ .name = "chasen", .module = chasen },
             .{ .name = "chasen_ui", .module = ui },
             .{ .name = "options", .module = options.createModule() },
