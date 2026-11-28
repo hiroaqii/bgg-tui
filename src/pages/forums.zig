@@ -196,10 +196,10 @@ pub const State = struct {
         return .none;
     }
 
-    pub fn view(self: *const State, body: *chasen.Surface, p: display.Palette, store: *const config.Store, _: u64) !void {
+    pub fn view(self: *const State, body: *chasen.Surface, p: display.Palette, store: *const config.Store, frame: u64) !void {
         switch (self.screen) {
-            .forums => try lists.forums(body, p, self.game_name, self.labels, self.forum_focus.focused(), self.forums_reply != null and self.forums_reply.?.data != null, failure(self.forums_reply)),
-            .topics => try lists.topics(body, p, if (self.selectedForum()) |forum| forum.title else "Forum", self.topics(), self.topic_focus.focused(), failure(self.topics_reply), store.date_format, self.today),
+            .forums => try lists.forums(body, p, self.game_name, self.labels, self.forum_focus.focused(), self.forums_reply != null and self.forums_reply.?.data != null, failure(self.forums_reply), store.selection, frame),
+            .topics => try lists.topics(body, p, if (self.selectedForum()) |forum| forum.title else "Forum", self.topics(), self.topic_focus.focused(), failure(self.topics_reply), store.date_format, self.today, store.selection, frame),
             .thread => try self.thread.view(body, p, store, self.articleList(), failure(self.thread_reply), self.thread_id),
         }
     }

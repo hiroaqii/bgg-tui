@@ -3,6 +3,7 @@ const chasen = @import("chasen");
 const ui = @import("chasen_ui");
 const bgg = @import("../bgg/root.zig");
 const config = @import("../config.zig");
+const Selection = @import("catalog_view.zig").Selection;
 const catalog = @import("catalog.zig");
 const display = @import("../shell/display.zig");
 
@@ -55,7 +56,7 @@ fn cellsFor(a: std.mem.Allocator, game: bgg.Game, source: Source, accent: chasen
 }
 
 /// Format only visible rows. The terminal frame owns all cell slices.
-pub fn draw(area: *chasen.Surface, list: *const catalog.List, source: Source, p: display.Palette) !void {
+pub fn draw(area: *chasen.Surface, list: *const catalog.List, source: Source, p: display.Palette, selection: Selection) !void {
     const range = ui.ListViewport.visibleRange(list.visible.items.len, list.focus.focused(), area.size().height);
     if (range.start == range.end) return;
     const a = area.frameAllocator();
@@ -63,7 +64,7 @@ pub fn draw(area: *chasen.Surface, list: *const catalog.List, source: Source, p:
     for (rows, list.visible.items[range.start..range.end]) |*row, index| row.* = try cellsFor(a, list.games[index], source, p.accent);
     var table = ui.ColumnList.init(.{ .columns = if (source == .hot) &hot_columns else &collection_columns, .rows = rows });
     table.focus.index = list.focus.focused() - range.start;
-    table.view(area, .{ .focused_style = p.focus, .column_gap = 1, .show_cursor = false });
+    table.view(area, .{ .focused_style = p.focus, .column_gap = 1, .show_cursor = false, .focused_text_drawer = Selection.columnDrawer, .focused_text_drawer_context = &selection });
 }
 
 pub fn listSize(terminal: chasen.Size, store: *const config.Store) chasen.Size {

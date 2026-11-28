@@ -56,6 +56,21 @@ pub const Library = struct {
             },
         };
     }
+    pub fn loading(self: *const Library) bool {
+        return switch (self.kind) {
+            .search => self.search.pending.kind != null and self.search.screen == .results,
+            .hot => self.hot.pending.kind == .hot,
+            .collection => self.collection.screen == .loading,
+        };
+    }
+    pub fn expectsVisible(self: *const Library, r: jobs.Reply) bool {
+        const pending = switch (self.kind) {
+            .hot => self.hot.pending,
+            .search => self.search.pending,
+            .collection => self.collection.pending,
+        };
+        return r.kind != .stats and pending.kind == r.kind and pending.generation == r.generation;
+    }
     pub fn title(self: *const Library) []const u8 {
         return switch (self.kind) {
             .search => self.search.title(),

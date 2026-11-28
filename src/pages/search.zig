@@ -93,7 +93,7 @@ pub const State = struct {
         return .none;
     }
 
-    pub fn view(self: *const State, body: *chasen.Surface, p: display.Palette, store: *const config.Store, _: u64) !void {
+    pub fn view(self: *const State, body: *chasen.Surface, p: display.Palette, store: *const config.Store, frame: u64) !void {
         if (self.screen == .input) {
             const guidance: layout.Guidance = if (self.error_text) |text|
                 .{ .heading = "Could not search games.", .description = text }
@@ -110,7 +110,7 @@ pub const State = struct {
         _ = try area.printAt(0, 0, p.title, "Search Results ({s})", .{sort_label});
         if (self.list.filtering and self.list.games.len != 0) layout.textField(&area, &self.list.filter, 4, "Filter: ", p.subtle);
         if (self.pending.kind != null) {
-            layout.message(&area, "Search Results", "Searching BoardGameGeek...", false);
+            layout.loading(&area, "Search Results", "Searching BoardGameGeek...", p, frame);
         } else if (self.error_text) |text| {
             layout.message(&area, "Could not search games.", text, false);
         } else if (self.list.games.len == 0) {
@@ -121,7 +121,7 @@ pub const State = struct {
             try layout.position(&area, &self.list, "", p);
             _ = area.borrowTextAt(10, 2, sort_label, p.subtle);
             var list_area = layout.rows(&area, if (self.list.filtering) 6 else 4, 2, area.size().width);
-            try layout.names(&list_area, &self.list, p);
+            try layout.names(&list_area, &self.list, p, .{ .name = store.selection, .frame = frame });
         }
         const filtered = layout.filter_hints ++ [_]ui.key_hint.Item{layout.hint("b", "search")};
         try layout.footer(&area, p, if (self.list.filtering) &filtered else &.{

@@ -2,6 +2,7 @@ const std = @import("std");
 const chasen = @import("chasen");
 const ui = @import("chasen_ui");
 const display = @import("../shell/display.zig");
+const motion = @import("../shell/motion.zig");
 const catalog = @import("catalog.zig");
 
 pub const hint = ui.key_hint.item;
@@ -50,6 +51,28 @@ pub fn message(area: *chasen.Surface, heading: []const u8, description: []const 
     block.view(area, .{ .hide_cursor = !editing });
 }
 
+pub fn loading(area: *chasen.Surface, heading: []const u8, description: []const u8, p: display.Palette, frame: u64) void {
+    const block = ui.MessageBlock.init(.{ .title = heading, .message = description });
+    block.view(area, .{});
+    if (block.layout(area.size()).message) |point| {
+        motion.focus(area, point.col, point.row, description, p.muted, "scan", frame);
+    }
+}
+
+pub const Selection = struct {
+    name: []const u8,
+    frame: u64,
+
+    pub fn draw(self: Selection, area: *chasen.Surface, x: u16, y: u16, text: []const u8, style: chasen.TextStyle) void {
+        motion.focus(area, x, y, text, style, self.name, self.frame);
+    }
+
+    pub fn columnDrawer(area: *chasen.Surface, x: u16, y: u16, text: []const u8, style: chasen.TextStyle, context: ?*const anyopaque) void {
+        const self: *const Selection = @ptrCast(@alignCast(context.?));
+        self.draw(area, x, y, text, style);
+    }
+};
+
 pub fn rows(area: *chasen.Surface, top: u16, bottom: u16, width: u16) chasen.Surface {
     return area.child(.{ .col = 0, .row = top, .width = width, .height = area.size().height -| top -| bottom });
 }
@@ -58,7 +81,7 @@ pub fn position(area: *chasen.Surface, list: *const catalog.List, legend: []cons
     _ = try area.printAt(0, 2, p.subtle, "{d}/{d}{s}", .{ list.focus.focused() + 1, list.visible.items.len, legend });
 }
 
-pub fn names(area: *chasen.Surface, list: *const catalog.List, p: display.Palette) !void {
+pub fn names(area: *chasen.Surface, list: *const catalog.List, p: display.Palette, selection: Selection) !void {
     const range = ui.ListViewport.visibleRange(list.visible.items.len, list.focus.focused(), area.size().height);
     const a = area.frameAllocator();
     const labels = try a.alloc([]const u8, range.end - range.start);
@@ -68,4 +91,5 @@ pub fn names(area: *chasen.Surface, list: *const catalog.List, p: display.Palett
     var view = ui.List.init(.{ .items = labels });
     view.focus.index = list.focus.focused() -| range.start;
     ui.ListViewport.view(&view, area, .{ .focused_style = p.focus, .show_cursor = false });
+    if (labels.len != 0) selection.draw(area, 2, @intCast(view.focus.index), labels[view.focus.index], p.focus);
 }

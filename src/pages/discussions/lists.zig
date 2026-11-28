@@ -3,6 +3,7 @@ const chasen = @import("chasen");
 const ui = @import("chasen_ui");
 const display = @import("../../shell/display.zig");
 const bgg = @import("../../bgg/types.zig");
+const motion = @import("../../shell/motion.zig");
 const date = @import("date.zig");
 
 const forum_hints = [_]ui.key_hint.Item{
@@ -54,7 +55,7 @@ pub const Labels = struct {
     }
 };
 
-pub fn forums(body: *chasen.Surface, palette: display.Palette, game: []const u8, labels: Labels, focus: usize, loaded: bool, failure: ?anyerror) !void {
+pub fn forums(body: *chasen.Surface, palette: display.Palette, game: []const u8, labels: Labels, focus: usize, loaded: bool, failure: ?anyerror, selection: []const u8, frame: u64) !void {
     var area = display.center(body, 88, 34);
     const a = area.frameAllocator();
     const title = try std.fmt.allocPrint(a, "{s} - Forums", .{game});
@@ -72,13 +73,15 @@ pub fn forums(body: *chasen.Surface, palette: display.Palette, game: []const u8,
     ui.message_block.drawCenteredText(&block, 2, position, palette.subtle);
     for (labels.items[visible.start..visible.end], visible.start..) |label, i| {
         const y: u16 = @intCast(4 + i - visible.start);
-        if (i == focus) _ = block.borrowTextAt(x, y, ">", .{});
-        _ = block.borrowTextAt(x + 2, y, label, if (i == focus) palette.focus else .{});
+        if (i == focus) {
+            _ = block.borrowTextAt(x, y, ">", .{});
+            motion.focus(&block, x + 2, y, label, palette.focus, selection, frame);
+        } else _ = block.borrowTextAt(x + 2, y, label, .{});
     }
     try display.hints(&block, block.size().height -| 1, &forum_hints, palette, true, 1);
 }
 
-pub fn topics(body: *chasen.Surface, p: display.Palette, title: []const u8, list: ?bgg.Topics, focus: usize, failure: ?anyerror, style: []const u8, today: i64) !void {
+pub fn topics(body: *chasen.Surface, p: display.Palette, title: []const u8, list: ?bgg.Topics, focus: usize, failure: ?anyerror, style: []const u8, today: i64, selection: []const u8, frame: u64) !void {
     var area = display.center(body, 88, 34);
     if (list) |page| {
         _ = area.borrowTextAt(0, 0, title, p.title);
@@ -89,8 +92,10 @@ pub fn topics(body: *chasen.Surface, p: display.Palette, title: []const u8, list
         for (page.items[range.start..range.end], range.start..) |topic, i| {
             const y: u16 = @intCast(4 + (i - range.start) * 2);
             if (y >= area.size().height -| 1) break;
-            if (i == focus) _ = area.borrowTextAt(0, y, ">", .{});
-            _ = area.borrowTextAt(2, y, topic.subject, if (i == focus) p.focus else .{});
+            if (i == focus) {
+                _ = area.borrowTextAt(0, y, ">", .{});
+                motion.focus(&area, 2, y, topic.subject, p.focus, selection, frame);
+            } else _ = area.borrowTextAt(2, y, topic.subject, .{});
             if (y + 1 < area.size().height -| 1) {
                 _ = try area.printAt(4, y + 1, p.subtle, "{s} · {s} · {d} replies", .{
                     try date.render(area.frameAllocator(), topic.last_post_date, style, today), topic.author, topic.num_articles -| 1,

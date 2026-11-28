@@ -111,14 +111,14 @@ pub const State = struct {
         return area.child(table.previewRect(area.size(), store, self.listTop(), 1) orelse return null);
     }
 
-    pub fn view(self: *const State, body: *chasen.Surface, p: display.Palette, store: *const config.Store, _: u64) !void {
+    pub fn view(self: *const State, body: *chasen.Surface, p: display.Palette, store: *const config.Store, frame: u64) !void {
         var area = layout.listArea(body, store.list_width);
         _ = try area.printAt(0, 0, p.title, "Hot Games ({s})", .{if (self.list.alphabetical) "name" else "rank"});
         if (self.list.filtering and self.list.games.len != 0) layout.textField(&area, &self.list.filter, 4, "Filter: ", p.subtle);
         if (self.failure) |err| {
             layout.message(&area, "Could not load hot games.", @errorName(err), false);
         } else if (self.list.owner == null) {
-            layout.message(&area, "Hot Games", "Loading BoardGameGeek hot games...", false);
+            layout.loading(&area, "Hot Games", "Loading BoardGameGeek hot games...", p, frame);
         } else if (self.list.games.len == 0) {
             layout.message(&area, "No hot games", "BGG did not return any hot games.", false);
         } else if (self.list.current() == null) {
@@ -128,7 +128,7 @@ pub const State = struct {
             const top = self.listTop();
             const panel = table.previewRect(area.size(), store, top, 1);
             var rows = layout.rows(&area, top, 2, if (panel) |rect| rect.col - 2 else area.size().width);
-            try table.draw(&rows, &self.list, .{ .hot = &self.stats }, p);
+            try table.draw(&rows, &self.list, .{ .hot = &self.stats }, p, .{ .name = store.selection, .frame = frame });
         }
         try layout.footer(&area, p, if (self.list.filtering) &layout.filter_hints else &.{
             layout.move, layout.detail, layout.filter, layout.sort, layout.menu, layout.hint("Esc/q", "quit"),

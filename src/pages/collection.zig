@@ -68,7 +68,7 @@ pub const State = struct {
     }
 
     pub fn allowsHelp(self: *const State) bool {
-        return self.screen != .form and !self.list.filtering;
+        return self.screen == .games and !self.list.filtering;
     }
 
     fn submit(self: *State) catalog.Action {
@@ -164,7 +164,7 @@ pub const State = struct {
         return area.child(self.coverRect(area.size(), store) orelse return null);
     }
 
-    pub fn view(self: *const State, body: *chasen.Surface, p: display.Palette, store: *const config.Store, _: u64) !void {
+    pub fn view(self: *const State, body: *chasen.Surface, p: display.Palette, store: *const config.Store, frame: u64) !void {
         if (self.screen == .form) return layout.prompt(body, p, &self.username, "Collection", "User: ", if (self.error_text) |text|
             .{ .heading = "Could not load collection.", .description = text }
         else
@@ -173,7 +173,7 @@ pub const State = struct {
         var area = layout.listArea(body, store.list_width);
         _ = area.borrowTextAt(0, 0, "Collection", p.title);
         if (self.screen == .loading) {
-            layout.message(&area, "Collection", "Loading BoardGameGeek collection...", false);
+            layout.loading(&area, "Collection", "Loading BoardGameGeek collection...", p, frame);
             return layout.footer(&area, p, &.{layout.hint("Esc", "menu")}, 1);
         }
 
@@ -193,7 +193,7 @@ pub const State = struct {
                 const reserved: u16 = if (self.status_picker != null) picker_rows + 3 else if (self.list.filtering) 2 else 3;
                 const panel = self.coverRect(area.size(), store);
                 var rows = layout.rows(&area, top, reserved, if (panel) |rect| rect.col - 2 else area.size().width);
-                try table.draw(&rows, &self.list, .collection, p);
+                try table.draw(&rows, &self.list, .collection, p, .{ .name = store.selection, .frame = frame });
             }
         }
         if (self.status_picker) |focus| {

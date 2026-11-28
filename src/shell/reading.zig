@@ -86,6 +86,10 @@ pub const Reader = struct {
             .thread => if (!result.ok) self.discussions.browserFailed(t.id, t.generation),
         }
     }
+    pub fn expectsVisible(self: *const Reader, r: jobs.Reply) bool {
+        if (!self.in_forums) return r.kind == .detail and r.generation == self.detail.generation;
+        return self.discussions.pending == r.kind and self.discussions.generation == r.generation;
+    }
     pub fn title(self: *const Reader) []const u8 {
         return if (self.in_forums) self.discussions.title() else "game detail";
     }

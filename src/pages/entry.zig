@@ -1,6 +1,7 @@
 const std = @import("std");
 const chasen = @import("chasen");
 const ui = @import("chasen_ui");
+const motion = @import("../shell/motion.zig");
 const display = @import("../shell/display.zig");
 
 const menu_items = [_]ui.Menu.Item{
@@ -83,6 +84,10 @@ pub const State = struct {
     }
 
     pub fn viewMenu(self: *const State, body: *chasen.Surface, p: display.Palette, configured: bool) !void {
+        return self.viewMenuAnimated(body, p, configured, "none", 0);
+    }
+
+    pub fn viewMenuAnimated(self: *const State, body: *chasen.Surface, p: display.Palette, configured: bool, selection: []const u8, frame: u64) !void {
         var area = display.center(body, 48, 12);
         ui.message_block.drawCenteredText(&area, 0, "Main menu", p.title);
         ui.message_block.drawCenteredText(&area, 2, if (configured) "BGG API token: configured" else "BGG API token: missing", p.muted);
@@ -94,6 +99,9 @@ pub const State = struct {
             .height = rows,
         });
         self.menu.view(&choices, .{ .shortcut_col = 24, .focused_style = p.focus, .show_cursor = false });
+        if (self.menu.focusedItem()) |item| {
+            motion.focus(&choices, 2, @intCast(self.menu.focusedIndex()), item.label, p.focus, selection, frame);
+        }
         try display.hints(&area, 10, &.{
             ui.key_hint.item("↑/↓/j/k", "move"),
             ui.key_hint.item("Enter", "open"),
@@ -188,4 +196,15 @@ test "token paste is copied, masked and submitted as one field" {
     try terminal.expectCellText(2, 5, "*");
     state.clearToken();
     try std.testing.expect(try state.setupEvent(enter) == .none);
+}
+
+test "menu selection animates the focused label while its shortcut keeps its own style" {
+    var state = try State.init(std.testing.allocator);
+    defer state.deinit();
+    var ts: chasen.testing.TestSurface = undefined;
+    try ts.init(48, 12);
+    defer ts.deinit();
+    try state.viewMenuAnimated(&ts.surface, display.Palette.init("blue"), true, "invert", 0);
+    try std.testing.expect(ts.surface.readCell(13, 4).?.style.reverse);
+    try std.testing.expect(!ts.surface.readCell(35, 4).?.style.reverse);
 }
