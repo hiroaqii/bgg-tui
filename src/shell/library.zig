@@ -1,0 +1,58 @@
+//! Keeps each catalog alive while a game is open. Completion routing follows
+//! the request kind even when the user is looking at another screen.
+const std = @import("std");
+const chasen = @import("chasen");
+const search = @import("../pages/search.zig");
+const Store = @import("../config.zig").Store;
+const jobs = @import("../jobs.zig");
+const Action = @import("../widgets/catalog.zig").Action;
+const Palette = @import("display.zig").Palette;
+
+pub const Kind = enum { search };
+pub const Library = struct {
+    kind: Kind = .search,
+    search: search.State,
+
+    pub fn init(a: std.mem.Allocator) !Library {
+        return .{ .search = try search.State.init(a) };
+    }
+    pub fn deinit(self: *Library) void {
+        self.search.deinit();
+    }
+    pub fn enter(self: *Library, kind: Kind, store: *const Store) !Action {
+        self.kind = kind;
+        return switch (kind) {
+            .search => self.search.enter(store),
+        };
+    }
+    pub fn event(self: *Library, e: chasen.Event, _: *Store, _: std.Io) !Action {
+        return switch (self.kind) {
+            .search => self.search.event(e),
+        };
+    }
+    pub fn accept(self: *Library, reply: jobs.Reply) !Action {
+        return switch (reply.kind) {
+            .search => self.search.accept(reply),
+            else => {
+                var unused = reply;
+                unused.deinit();
+                return .none;
+            },
+        };
+    }
+    pub fn title(self: *const Library) []const u8 {
+        return switch (self.kind) {
+            .search => self.search.title(),
+        };
+    }
+    pub fn allowsHelp(self: *const Library) bool {
+        return switch (self.kind) {
+            .search => self.search.allowsHelp(),
+        };
+    }
+    pub fn view(self: *const Library, body: *chasen.Surface, palette: Palette, store: *const Store, frame: u64) !void {
+        return switch (self.kind) {
+            .search => self.search.view(body, palette, store, frame),
+        };
+    }
+};
