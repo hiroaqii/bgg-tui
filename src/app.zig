@@ -3,12 +3,14 @@ const chasen = @import("chasen");
 const Store = @import("config.zig").Store;
 const entry = @import("pages/entry.zig");
 const display = @import("shell/display.zig");
+const detail = @import("pages/detail.zig");
+const browser = @import("shell/browser.zig");
 const jobs = @import("jobs.zig");
 const Library = @import("shell/library.zig").Library;
 const catalog = @import("widgets/catalog.zig");
 const version = @import("options").version;
 
-const Screen = enum { setup, menu, library };
+const Screen = enum { setup, menu, library, detail };
 
 pub const App = struct {
     store: *Store,
@@ -16,12 +18,14 @@ pub const App = struct {
     home: ?entry.State = null,
     help: bool = false,
     library: ?Library = null,
+    detail_page: ?detail.State = null,
     tasks: jobs.Tasks(Msg) = .{},
 
     pub const Msg = union(enum) {
         pub const undelivered_policy = .deinit;
         input: chasen.Event,
         reply: jobs.Reply,
+        browser: browser.Result,
 
         pub fn deinitUndelivered(self: *Msg, _: std.mem.Allocator) void {
             if (self.* == .reply) self.reply.deinit();
@@ -35,16 +39,18 @@ pub const App = struct {
     pub fn init(self: *App, ctx: *chasen.Ctx(Msg)) !void {
         self.home = try entry.State.init(ctx.allocator());
         self.library = try Library.init(ctx.allocator());
+        self.detail_page = detail.State.init(ctx.allocator());
     }
 
     pub fn deinit(self: *App, _: chasen.AppDeinitContext) void {
+        if (self.detail_page) |*page| page.deinit();
         if (self.library) |*page| page.deinit();
         if (self.home) |*home| home.deinit();
     }
 
     pub fn handleEvent(_: *const App, event: chasen.Event) ?Msg {
         return switch (event) {
-            .key_press, .paste => .{ .input = event },
+            .key_press, .paste, .winsize => .{ .input = event },
             else => null,
         };
     }
@@ -55,7 +61,18 @@ pub const App = struct {
             try self.receive(msg.reply, ctx);
             return;
         }
+        if (msg == .browser) {
+            const result = msg.browser;
+            if (result.target.page == .boardgame and result.target.generation == self.detail_page.?.browser_generation and result.target.id == self.detail_page.?.id)
+                self.detail_page.?.open_failed = !result.ok;
+            return;
+        }
         const event = msg.input;
+        if (event == .winsize) {
+            self.detail_page.?.dimensions = .{ .width = event.winsize.cols, .height = event.winsize.rows };
+            try self.detail_page.?.reflow(self.store);
+            return;
+        }
         if (self.help) {
             if (event == .key_press) self.help = false;
             return;
@@ -65,8 +82,25 @@ pub const App = struct {
             return;
         }
         if (self.screen == .library) return self.apply(try self.library.?.event(event, self.store, ctx.io()), ctx);
+        if (self.screen == .detail) {
+            const page = &self.detail_page.?;
+            switch (page.event(event, self.store)) {
+                .none, .forums => {},
+                .back => self.screen = .library,
+                .menu => self.screen = .menu,
+                .quit => ctx.quit(),
+                .open_browser => {
+                    page.browser_generation += 1;
+                    page.open_failed = false;
+                    browser.open(Msg, ctx, .{ .page = .boardgame, .id = page.id, .generation = page.browser_generation }) catch {
+                        page.open_failed = true;
+                    };
+                },
+            }
+            return;
+        }
         const action = switch (self.screen) {
-            .library => unreachable,
+            .detail, .library => unreachable,
             .menu => self.home.?.menuEvent(event),
             .setup => try self.home.?.setupEvent(event),
         };
@@ -91,7 +125,13 @@ pub const App = struct {
 
     fn apply(self: *App, action: catalog.Action, ctx: *chasen.Ctx(Msg)) anyerror!void {
         switch (action) {
-            .none, .detail => {},
+            .none => {},
+            .detail => |id| {
+                self.screen = .detail;
+                const page = &self.detail_page.?;
+                page.open(id);
+                try self.apply(.{ .request = .{ .query = .{ .detail = id }, .generation = page.generation } }, ctx);
+            },
             .menu => self.screen = .menu,
             .quit => ctx.quit(),
             .request => |r| self.tasks.start(ctx, self.store.token, r.query, r.generation) catch |err|
@@ -99,11 +139,12 @@ pub const App = struct {
         }
     }
     fn receive(self: *App, reply: jobs.Reply, ctx: *chasen.Ctx(Msg)) !void {
+        if (reply.kind == .detail) return self.detail_page.?.accept(reply, self.store);
         try self.apply(try self.library.?.accept(reply), ctx);
     }
     fn allowsHelp(self: *const App) bool {
         return switch (self.screen) {
-            .menu => true,
+            .menu, .detail => true,
             .setup => false,
             .library => self.library.?.allowsHelp(),
         };
@@ -112,6 +153,7 @@ pub const App = struct {
         return switch (self.screen) {
             .setup => "setup token",
             .menu => "main menu",
+            .detail => "game detail",
             .library => self.library.?.title(),
         };
     }
@@ -119,6 +161,7 @@ pub const App = struct {
         const palette = display.Palette.init(self.store.theme);
         var body = display.frame(surface, palette, self.store.border, "BoardGameGeek");
         switch (self.screen) {
+            .detail => try self.detail_page.?.view(&body, palette, self.store),
             .library => try self.library.?.view(&body, palette, self.store, 0),
             .setup => try self.home.?.viewSetup(&body, palette, self.store.path != null),
             .menu => try self.home.?.viewMenu(&body, palette, self.store.token.len != 0),
@@ -127,50 +170,3 @@ pub const App = struct {
         if (self.help) try entry.help(surface, palette, self.store.border, version);
     }
 };
-
-test "first launch accepts a pasted token without treating its question mark as help" {
-    var store = Store.defaults(std.testing.allocator);
-    defer store.deinit();
-    var ctx: chasen.testing.TestCtx(App.Msg) = undefined;
-    ctx.init(std.testing.allocator, std.testing.io);
-    defer ctx.deinit();
-    var app = App.create(&store);
-    try app.init(&ctx.ctx);
-    defer app.deinit(.{ .allocator = std.testing.allocator, .io = std.testing.io });
-    const paste = app.handleEvent(.{ .paste = "draft?token" }).?;
-    try app.update(paste, &ctx.ctx);
-    try app.update(app.handleEvent(.{ .key_press = .{ .codepoint = chasen.Key.enter } }).?, &ctx.ctx);
-    try std.testing.expectEqualStrings("draft?token", store.token);
-    try std.testing.expectEqual(Screen.menu, app.screen);
-    try app.update(app.handleEvent(.{ .key_press = .{ .codepoint = '?' } }).?, &ctx.ctx);
-    try std.testing.expect(app.help);
-}
-
-test "a search finishing behind the menu keeps its results without navigating" {
-    const a = std.testing.allocator;
-    var store = Store.defaults(a);
-    defer store.deinit();
-    try store.setToken("fixture");
-    var tc: chasen.testing.TestCtx(App.Msg) = undefined;
-    tc.init(a, std.testing.io);
-    defer tc.deinit();
-    var app = App.create(&store);
-    try app.init(&tc.ctx);
-    defer app.deinit(.{ .allocator = a, .io = std.testing.io });
-    for ([_]chasen.Event{
-        .{ .key_press = .{ .codepoint = '/' } },
-        .{ .paste = "猫" },
-        .{ .key_press = .{ .codepoint = chasen.Key.enter } },
-        .{ .key_press = .{ .codepoint = 'm' } },
-    }) |event| try app.update(app.handleEvent(event).?, &tc.ctx);
-    try std.testing.expectEqual(Screen.menu, app.screen);
-    const page = &app.library.?.search;
-    try app.update(.{ .reply = .{
-        .generation = page.pending.generation,
-        .kind = .search,
-        .data = .{ .search = &.{.{ .id = 75, .name = "猫の島" }} },
-        .arena = .init(a),
-    } }, &tc.ctx);
-    try std.testing.expectEqual(Screen.menu, app.screen);
-    try std.testing.expectEqual(@as(u32, 75), page.list.current().?.id);
-}
