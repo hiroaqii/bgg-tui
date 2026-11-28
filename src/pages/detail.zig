@@ -5,7 +5,7 @@ const bgg = @import("../bgg/types.zig");
 const jobs = @import("../jobs.zig");
 const Store = @import("../config.zig").Store;
 const display = @import("../shell/display.zig");
-const Document = @import("detail/document.zig").Document;
+const Document = @import("../widgets/document.zig").Document;
 const summary = @import("detail/summary.zig");
 
 pub const Action = enum { none, back, menu, quit, forums, open_browser };

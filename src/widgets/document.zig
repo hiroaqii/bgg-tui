@@ -1,7 +1,7 @@
 //! Wrapped, styled lines are cached until content or its measuring width changes.
 const std = @import("std");
 const chasen = @import("chasen");
-const display = @import("../../shell/display.zig");
+const display = @import("../shell/display.zig");
 pub const Line = struct {
     label: []const u8 = "",
     text: []const u8 = "",
@@ -57,32 +57,10 @@ pub const Document = struct {
     }
 };
 
-/// XML text and embedded entities are decoded by the gateway. Keep paragraph breaks from HTML.
-pub fn plain(a: std.mem.Allocator, text: []const u8) ![]const u8 {
-    var out: std.Io.Writer.Allocating = .init(a);
-    errdefer out.deinit();
-    var i: usize = 0;
-    while (i < text.len) {
-        const c = text[i];
-        if (c == '<') {
-            if (std.mem.indexOfScalarPos(u8, text, i + 1, '>')) |end| {
-                const tag = std.mem.trim(u8, text[i + 1 .. end], " /");
-                if (std.ascii.eqlIgnoreCase(tag, "br") or std.ascii.eqlIgnoreCase(tag, "p"))
-                    try out.writer.writeByte('\n');
-                i = end + 1;
-                continue;
-            }
-        }
-        if (c >= 32 or c == '\n' or c == '\t') try out.writer.writeByte(c);
-        i += 1;
-    }
-    return out.toOwnedSlice();
-}
-
 test "paragraphs preserve blank lines and wrap wide characters" {
     var document = Document.init(std.testing.allocator);
     defer document.deinit();
-    const text = try plain(document.allocator(), "海辺\n<br>古城 & Co.");
+    const text = try @import("markup.zig").plain(document.allocator(), "海辺\n<br>古城 & Co.");
     try document.wrap(text, 4);
     try std.testing.expectEqualStrings("海辺", document.lines.items[0].text);
     try std.testing.expectEqualStrings("", document.lines.items[1].text);

@@ -74,8 +74,8 @@ test "opening a sorted and filtered game returns to the same search selection" {
     try app.update(.{ .input = .{ .paste = "alpha" } }, &tc.ctx);
     try send(&app, &tc, chasen.Key.down);
     try send(&app, &tc, chasen.Key.enter);
-    try std.testing.expectEqual(Screen.detail, app.screen);
-    try std.testing.expectEqual(@as(u32, 19), app.detail_page.?.id);
+    try std.testing.expectEqual(Screen.reader, app.screen);
+    try std.testing.expectEqual(@as(u32, 19), app.reader.?.detail.id);
     try send(&app, &tc, chasen.Key.escape);
     try std.testing.expectEqual(Screen.library, app.screen);
     try std.testing.expectEqual(@as(u32, 19), page.list.current().?.id);

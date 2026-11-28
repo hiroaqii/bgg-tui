@@ -3,14 +3,14 @@ const chasen = @import("chasen");
 const Store = @import("config.zig").Store;
 const entry = @import("pages/entry.zig");
 const display = @import("shell/display.zig");
-const detail = @import("pages/detail.zig");
+const Reader = @import("shell/reading.zig").Reader;
 const browser = @import("shell/browser.zig");
 const jobs = @import("jobs.zig");
 const Library = @import("shell/library.zig").Library;
 const catalog = @import("widgets/catalog.zig");
 const version = @import("options").version;
 
-const Screen = enum { setup, menu, library, detail };
+const Screen = enum { setup, menu, library, reader };
 
 pub const App = struct {
     store: *Store,
@@ -18,7 +18,7 @@ pub const App = struct {
     home: ?entry.State = null,
     help: bool = false,
     library: ?Library = null,
-    detail_page: ?detail.State = null,
+    reader: ?Reader = null,
     tasks: jobs.Tasks(Msg) = .{},
 
     pub const Msg = union(enum) {
@@ -39,11 +39,11 @@ pub const App = struct {
     pub fn init(self: *App, ctx: *chasen.Ctx(Msg)) !void {
         self.home = try entry.State.init(ctx.allocator());
         self.library = try Library.init(ctx.allocator());
-        self.detail_page = detail.State.init(ctx.allocator());
+        self.reader = Reader.init(ctx.allocator());
     }
 
     pub fn deinit(self: *App, _: chasen.AppDeinitContext) void {
-        if (self.detail_page) |*page| page.deinit();
+        if (self.reader) |*page| page.deinit();
         if (self.library) |*page| page.deinit();
         if (self.home) |*home| home.deinit();
     }
@@ -62,15 +62,12 @@ pub const App = struct {
             return;
         }
         if (msg == .browser) {
-            const result = msg.browser;
-            if (result.target.page == .boardgame and result.target.generation == self.detail_page.?.browser_generation and result.target.id == self.detail_page.?.id)
-                self.detail_page.?.open_failed = !result.ok;
+            self.reader.?.browserResult(msg.browser);
             return;
         }
         const event = msg.input;
         if (event == .winsize) {
-            self.detail_page.?.dimensions = .{ .width = event.winsize.cols, .height = event.winsize.rows };
-            try self.detail_page.?.reflow(self.store);
+            try self.reader.?.resize(.{ .width = event.winsize.cols, .height = event.winsize.rows }, self.store);
             return;
         }
         if (self.help) {
@@ -82,25 +79,18 @@ pub const App = struct {
             return;
         }
         if (self.screen == .library) return self.apply(try self.library.?.event(event, self.store, ctx.io()), ctx);
-        if (self.screen == .detail) {
-            const page = &self.detail_page.?;
-            switch (page.event(event, self.store)) {
-                .none, .forums => {},
-                .back => self.screen = .library,
+        if (self.screen == .reader) {
+            switch (try self.reader.?.event(event, self.store, Msg, ctx)) {
+                .none => {},
+                .library => self.screen = .library,
                 .menu => self.screen = .menu,
                 .quit => ctx.quit(),
-                .open_browser => {
-                    page.browser_generation += 1;
-                    page.open_failed = false;
-                    browser.open(Msg, ctx, .{ .page = .boardgame, .id = page.id, .generation = page.browser_generation }) catch {
-                        page.open_failed = true;
-                    };
-                },
+                .request => |r| try self.apply(.{ .request = .{ .query = r.query, .generation = r.generation } }, ctx),
             }
             return;
         }
         const action = switch (self.screen) {
-            .detail, .library => unreachable,
+            .reader, .library => unreachable,
             .menu => self.home.?.menuEvent(event),
             .setup => try self.home.?.setupEvent(event),
         };
@@ -132,10 +122,9 @@ pub const App = struct {
         switch (action) {
             .none => {},
             .detail => |id| {
-                self.screen = .detail;
-                const page = &self.detail_page.?;
-                page.open(id);
-                try self.apply(.{ .request = .{ .query = .{ .detail = id }, .generation = page.generation } }, ctx);
+                self.screen = .reader;
+                const r = self.reader.?.open(id).request;
+                try self.apply(.{ .request = .{ .query = r.query, .generation = r.generation } }, ctx);
             },
             .menu => self.screen = .menu,
             .quit => ctx.quit(),
@@ -144,12 +133,14 @@ pub const App = struct {
         }
     }
     fn receive(self: *App, reply: jobs.Reply, ctx: *chasen.Ctx(Msg)) !void {
-        if (reply.kind == .detail) return self.detail_page.?.accept(reply, self.store);
-        try self.apply(try self.library.?.accept(reply), ctx);
+        switch (reply.kind) {
+            .detail, .forums, .topics, .thread => try self.reader.?.accept(reply, self.store),
+            else => try self.apply(try self.library.?.accept(reply), ctx),
+        }
     }
     fn allowsHelp(self: *const App) bool {
         return switch (self.screen) {
-            .menu, .detail => true,
+            .menu, .reader => true,
             .setup => false,
             .library => self.library.?.allowsHelp(),
         };
@@ -158,7 +149,7 @@ pub const App = struct {
         return switch (self.screen) {
             .setup => "setup token",
             .menu => "main menu",
-            .detail => "game detail",
+            .reader => self.reader.?.title(),
             .library => self.library.?.title(),
         };
     }
@@ -166,7 +157,7 @@ pub const App = struct {
         const palette = display.Palette.init(self.store.theme);
         var body = display.frame(surface, palette, self.store.border, "BoardGameGeek");
         switch (self.screen) {
-            .detail => try self.detail_page.?.view(&body, palette, self.store),
+            .reader => try self.reader.?.view(&body, palette, self.store, 0),
             .library => try self.library.?.view(&body, palette, self.store, 0),
             .setup => try self.home.?.viewSetup(&body, palette, self.store.path != null),
             .menu => try self.home.?.viewMenu(&body, palette, self.store.token.len != 0),

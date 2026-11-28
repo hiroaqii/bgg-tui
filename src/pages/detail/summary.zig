@@ -1,8 +1,8 @@
 //! Build the detail document in reading order. Labels and values are styled separately.
 const std = @import("std");
 const bgg = @import("../../bgg/types.zig");
-const Document = @import("document.zig").Document;
-const plain = @import("document.zig").plain;
+const Document = @import("../../widgets/document.zig").Document;
+const plain = @import("../../widgets/markup.zig").plain;
 const chasen = @import("chasen");
 
 const value_col = 13;
