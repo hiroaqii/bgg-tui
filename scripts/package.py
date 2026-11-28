@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the four bgg-tui release archives, their checksum manifest and Homebrew cask."""
+"""Build the four bgg-tui release archives, their checksum manifest and Homebrew formula."""
 import argparse
 import gzip
 import hashlib
@@ -35,21 +35,19 @@ def archive(path, binary):
     return digest.hexdigest()
 
 
-def cask(version, checksums):
+def formula(version, checksums):
     release = "https://github.com/hiroaqii/bgg-tui/releases/download/v#{version}"
     lines = [
-        'cask "bgg-tui" do',
-        f'  version "{version}"',
-        '  name "bgg-tui"',
+        "class BggTui < Formula",
         '  desc "TUI application for BoardGameGeek"',
         '  homepage "https://github.com/hiroaqii/bgg-tui"',
-        '',
-        '  livecheck do',
-        '    skip "Auto-generated on release."',
-        '  end',
+        f'  version "{version}"',
+        '  license "MIT"',
     ]
     for system, stanza in (("darwin", "macos"), ("linux", "linux")):
         lines += ["", f"  on_{stanza} do"]
+        if system == "darwin":
+            lines += ["    depends_on macos: :monterey", ""]
         for arch, cpu in (("amd64", "intel"), ("arm64", "arm")):
             filename = f"bgg-tui_{system}_{arch}.tar.gz"
             lines += [
@@ -59,7 +57,22 @@ def cask(version, checksums):
                 "    end",
             ]
         lines.append("  end")
-    lines += ["", '  binary "bgg-tui"', "end", ""]
+    lines += [
+        "",
+        "  def install",
+        '    bin.install "bgg-tui"',
+        "  end",
+        "",
+        "  test do",
+        "    if OS.mac?",
+        '      attributes = shell_output("/usr/bin/xattr #{bin}/bgg-tui").lines.map(&:strip)',
+        '      refute_includes attributes, "com.apple.quarantine"',
+        "    end",
+        '    assert_equal version.to_s, shell_output("#{bin}/bgg-tui --version").strip',
+        "  end",
+        "end",
+        "",
+    ]
     return "\n".join(lines)
 
 
@@ -89,7 +102,7 @@ def main():
             checksums[filename] = archive(work / filename, prefix / "bin" / "bgg-tui")
         manifest = f"bgg-tui_{args.version}_checksums.txt"
         (work / manifest).write_text("".join(f"{sha}  {name}\n" for name, sha in sorted(checksums.items())))
-        (work / "bgg-tui.rb").write_text(cask(args.version, checksums))
+        (work / "bgg-tui.rb").write_text(formula(args.version, checksums))
         for name in (*checksums, manifest, "bgg-tui.rb"):
             (work / name).replace(dest / name)
             print(dest / name)

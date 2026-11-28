@@ -1,10 +1,8 @@
 # bgg-tui
 
-A terminal user interface for [BoardGameGeek](https://boardgamegeek.com/).
+A terminal user interface for [BoardGameGeek](https://boardgamegeek.com/), built with the [Chasen](https://github.com/hiroaqii/chasen) terminal runtime and [Chasen UI](https://github.com/hiroaqii/chasen-ui) widgets.
 
-> **Note:** This app uses the BGG API. The BGG API currently requires registration to use. You must register and obtain a bearer token at <https://boardgamegeek.com/applications> before using this app.
->
-> **Note:** Displaying board game images requires a terminal that supports the Kitty graphics protocol. Currently, image display works correctly only on **Ghostty**. There are known issues with Kitty ([#10](https://github.com/hiroaqii/bgg-tui/issues/10)) and WezTerm ([#11](https://github.com/hiroaqii/bgg-tui/issues/11)).
+> **Note:** This app uses the [BGG XML API 2](https://boardgamegeek.com/wiki/page/BGG_XML_API2). You must register and obtain a bearer token at <https://boardgamegeek.com/applications> before using this app.
 
 ![bgg-tui demo](https://github.com/user-attachments/assets/eb51219a-3597-49b3-9b39-06389537bd0f)
 
@@ -15,7 +13,7 @@ A terminal user interface for [BoardGameGeek](https://boardgamegeek.com/).
 - 📚 View user collections with status filter and ratings
 - 📋 Game details: year, rating, geek rating, rank, players, play time, weight, age, owned, comments, designers, artists, categories, mechanics, description
 - 💬 Browse game forums and read threads
-- 🖼️ Thumbnail images via Kitty graphics protocol (currently Ghostty only — see [#10](https://github.com/hiroaqii/bgg-tui/issues/10), [#11](https://github.com/hiroaqii/bgg-tui/issues/11))
+- 🖼️ Board game cover thumbnails
 - 🔎 Filter-as-you-type on any list
 - 🎨 Multiple color themes
 - ✨ Screen transition effects
@@ -27,25 +25,47 @@ A terminal user interface for [BoardGameGeek](https://boardgamegeek.com/).
 ## Requirements
 
 - **BGG API bearer token** — You must register for API access on BoardGameGeek and generate a token at <https://boardgamegeek.com/applications>. Without a valid token, the app cannot fetch any data.
-- Terminal with Kitty graphics protocol support (optional, for images — currently Ghostty only)
+- A terminal that supports the Kitty graphics protocol (optional, for cover images)
 
 ## Installation
 
-### Homebrew (macOS)
+### Homebrew (macOS and Linux)
+
+> [!NOTE]
+> If you installed bgg-tui 0.3.1 or earlier with `brew install --cask bgg-tui`, remove the cask before installing the formula.
+>
+> ```bash
+> brew uninstall --cask hiroaqii/bgg-tui/bgg-tui
+> ```
+>
+> If you already installed the formula, you can still run this command to remove the old cask.
 
 ```bash
-brew tap hiroaqii/bgg-tui
-brew install --cask bgg-tui
+brew install hiroaqii/tap/bgg-tui
 ```
 
-> **Note:** macOS may block the first launch because the binary is not notarized by Apple. To allow it, run:
-> ```bash
-> xattr -d com.apple.quarantine $(which bgg-tui)
-> ```
+### mise (macOS and Linux)
+
+With [mise](https://mise.jdx.dev/) activated in your shell, install bgg-tui globally from GitHub Releases.
+
+```bash
+mise use -g github:hiroaqii/bgg-tui@latest
+bgg-tui --version
+```
+
+To update bgg-tui later, run this command.
+
+```bash
+mise upgrade github:hiroaqii/bgg-tui
+```
+
+By default, `@latest` selects releases that are at least 24 hours old. See the [mise minimum release age setting](https://mise.jdx.dev/configuration/settings.html#minimum_release_age).
 
 ### Release archives
 
 Download the archive for your OS and CPU from the [releases page](https://github.com/hiroaqii/bgg-tui/releases). Each archive contains the `bgg-tui` executable, README and license. The release includes a SHA-256 checksum manifest.
+
+On macOS, Gatekeeper may block the first launch of a browser-downloaded binary because the releases are not notarized. Use the Homebrew formula for installation without this extra step.
 
 ### Build from source
 
@@ -62,7 +82,7 @@ zig build run -- --version
 
 The executable is installed at `zig-out/bin/bgg-tui`. Tests use bundled BGG fixtures and a local HTTP server. With a BGG API token set in `BGG_TUI_API_TOKEN` or `BGG_API_TOKEN`, run `zig build check-live-api` to check an authenticated request.
 
-On macOS with the Command Line Tools for Xcode installed, run `python3 scripts/package.py 0.4.0 --output dist` to build release candidates. On Linux, supply an Apple SDK with `--macos-sdk /path/to/MacOSX.sdk`. The command generates Linux and macOS archives for amd64 and arm64, a checksum manifest, and the matching Homebrew cask.
+On macOS with the Command Line Tools for Xcode installed, run `python3 scripts/package.py 0.4.0 --output dist` to build release candidates. On Linux, supply an Apple SDK with `--macos-sdk /path/to/MacOSX.sdk`. The command generates Linux and macOS archives for amd64 and arm64, a checksum manifest, and the matching Homebrew formula.
 
 ## Getting Started
 
@@ -95,11 +115,6 @@ Configuration file is created on first launch in your OS's default config direct
 | `collection` | `default_username` | Default BGG username for collection lookup |
 | `collection` | `status_filter` | Filter by collection status: owned, prev_owned, for_trade, want, want_to_play, want_to_buy, wishlist, preordered |
 | `api` | `token` | BGG API bearer token |
-
-## Special Thanks
-
-- [Chasen](https://github.com/hiroaqii/chasen) and [Chasen UI](https://github.com/hiroaqii/chasen-ui) for the terminal runtime and widgets
-- [BoardGameGeek](https://boardgamegeek.com/) for providing the [XML API 2](https://boardgamegeek.com/wiki/page/BGG_XML_API2)
 
 ## License
 

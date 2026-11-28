@@ -17,7 +17,7 @@ jobs:
         with:
           version: 0.17.1
       - run: zig build test
-      - name: Build archives and Homebrew cask
+      - name: Build archives and Homebrew formula
         run: python3 scripts/package.py "${GITHUB_REF_NAME#v}"
       - name: Check release checksums and archive layout
         working-directory: dist
@@ -37,7 +37,7 @@ jobs:
             dist/bgg-tui.rb
           if-no-files-found: error
 
-  verify-cask:
+  verify-formula:
     needs: package
     runs-on: ${{ matrix.os }}
     strategy:
@@ -48,18 +48,26 @@ jobs:
         with:
           name: release
           path: dist
-      - name: Install the candidate cask from local archives
+      - name: Install and test the candidate Homebrew formula
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
         run: |
           if [[ "$RUNNER_OS" == Linux ]]; then eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"; fi
-          brew tap-new --no-git local/bgg-check
-          casks="$(brew --repository local/bgg-check)/Casks"
-          mkdir -p "$casks"
-          sed "s|https://github.com/hiroaqii/bgg-tui/releases/download/v#{version}|file://$PWD/dist|g" dist/bgg-tui.rb > "$casks/bgg-tui.rb"
-          brew install --cask local/bgg-check/bgg-tui
+          brew tap hiroaqii/tap
+          formula_dir="$(brew --repository hiroaqii/tap)/Formula"
+          mkdir -p "$formula_dir"
+          python3 -m http.server 8765 --bind 127.0.0.1 --directory dist &
+          server_pid=$!
+          trap 'kill "$server_pid"' EXIT
+          base_url=http://127.0.0.1:8765
+          curl --silent --show-error --fail --retry 5 --retry-connrefused "$base_url/bgg-tui.rb" -o /dev/null
+          sed "s|https://github.com/hiroaqii/bgg-tui/releases/download/v#{version}|$base_url|g" dist/bgg-tui.rb > "$formula_dir/bgg-tui.rb"
+          brew install hiroaqii/tap/bgg-tui
+          brew test hiroaqii/tap/bgg-tui
           test "$(bgg-tui --version)" = "${GITHUB_REF_NAME#v}"
 
   publish:
-    needs: verify-cask
+    needs: verify-formula
     concurrency:
       group: bgg-tui-release-publish
       queue: max
@@ -139,7 +147,7 @@ jobs:
           test "$(gh release view "$GITHUB_REF_NAME" --json isDraft --jq .isDraft)" = false
       - uses: actions/checkout@v6
         with:
-          repository: hiroaqii/homebrew-bgg-tui
+          repository: hiroaqii/homebrew-tap
           token: ${{ secrets.HOMEBREW_TAP_TOKEN }}
           path: tap
       - name: Update Homebrew tap
@@ -155,19 +163,19 @@ jobs:
               identifiers = tuple((0, int(s)) if s.isdigit() else (1, s) for s in suffix.split("."))
               return parts, not suffix, identifiers
 
-          cask = Path("tap/Casks/bgg-tui.rb")
-          if cask.exists():
-              current = re.search(r'^\s*version "([^"]+)"', cask.read_text(), re.MULTILINE)[1]
-              candidate = os.environ["GITHUB_REF_NAME"].removeprefix("v")
+          candidate = os.environ["GITHUB_REF_NAME"].removeprefix("v")
+          recipe = Path("tap/Formula/bgg-tui.rb")
+          if recipe.exists():
+              current = re.search(r'^\s*version "([^"]+)"', recipe.read_text(), re.MULTILINE)[1]
               if current != candidate and precedence(current) >= precedence(candidate):
                   print(f"Keeping the existing tap version {current} on a retry for {candidate}.")
           PYTHON
           )
           if [[ -n "$tap_note" ]]; then echo "$tap_note"; exit 0; fi
-          install -D -m 0644 dist/bgg-tui.rb tap/Casks/bgg-tui.rb
+          install -D -m 0644 dist/bgg-tui.rb tap/Formula/bgg-tui.rb
           git -C tap config user.name github-actions
           git -C tap config user.email 41898282+github-actions[bot]@users.noreply.github.com
-          git -C tap add Casks/bgg-tui.rb
+          git -C tap add Formula/bgg-tui.rb
           if git -C tap diff --cached --quiet; then exit 0; fi
           git -C tap commit -m "Update bgg-tui to $GITHUB_REF_NAME"
           git -C tap push
