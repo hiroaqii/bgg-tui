@@ -8,10 +8,7 @@ pub fn main(init: std.process.Init) !void {
     const args = try init.minimal.args.toSlice(init.arena.allocator());
     for (args[1..]) |arg| {
         if (std.mem.eql(u8, arg, "--version")) {
-            var buffer: [128]u8 = undefined;
-            var writer = std.Io.File.Writer.init(.stdout(), init.io, &buffer);
-            try writer.interface.print("{s}\n", .{version});
-            try writer.interface.flush();
+            try std.Io.File.stdout().writeStreamingAll(init.io, version ++ "\n");
             return;
         }
     }

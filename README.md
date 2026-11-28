@@ -26,7 +26,6 @@ A terminal user interface for [BoardGameGeek](https://boardgamegeek.com/).
 
 ## Requirements
 
-- Go 1.25+
 - **BGG API bearer token** — You must register for API access on BoardGameGeek and generate a token at <https://boardgamegeek.com/applications>. Without a valid token, the app cannot fetch any data.
 - Terminal with Kitty graphics protocol support (optional, for images — currently Ghostty only)
 
@@ -36,7 +35,7 @@ A terminal user interface for [BoardGameGeek](https://boardgamegeek.com/).
 
 ```bash
 brew tap hiroaqii/bgg-tui
-brew install bgg-tui
+brew install --cask bgg-tui
 ```
 
 > **Note:** macOS may block the first launch because the binary is not notarized by Apple. To allow it, run:
@@ -44,25 +43,26 @@ brew install bgg-tui
 > xattr -d com.apple.quarantine $(which bgg-tui)
 > ```
 
-### go install
+### Release archives
 
-```bash
-go install github.com/hiroaqii/bgg-tui/cmd/bgg-tui@latest
-```
+Download the archive for your OS and CPU from the [releases page](https://github.com/hiroaqii/bgg-tui/releases). Each archive contains the `bgg-tui` executable, README and license. The release includes a SHA-256 checksum manifest.
 
 ### Build from source
+
+Use Zig 0.17.1. The build downloads the pinned public Chasen, Chasen UI and XML packages.
 
 ```bash
 git clone https://github.com/hiroaqii/bgg-tui.git
 cd bgg-tui
-make build
+zig build
+zig build run
+zig build test
+zig build run -- --version
 ```
 
-If `make` is not available (e.g., Windows), you can build directly with Go:
+The executable is installed at `zig-out/bin/bgg-tui`. Tests use bundled BGG fixtures and a local HTTP server. With a BGG API token set in `BGG_TUI_API_TOKEN` or `BGG_API_TOKEN`, run `zig build check-live-api` to check an authenticated request.
 
-```bash
-go build -o bgg-tui ./cmd/bgg-tui
-```
+On macOS with the Command Line Tools for Xcode installed, run `python3 scripts/package.py 0.4.0 --output dist` to build release candidates. On Linux, supply an Apple SDK with `--macos-sdk /path/to/MacOSX.sdk`. The command generates Linux and macOS archives for amd64 and arm64, a checksum manifest, and the matching Homebrew cask.
 
 ## Getting Started
 
@@ -73,11 +73,11 @@ bgg-tui requires a BGG API bearer token. You need to register for API access on 
 3. Launch bgg-tui — on first launch, a token setup screen will appear
 4. Paste the token into the input field and press `Enter`
 
-You can change the token later from the Settings screen.
+You can change the token later from the Settings screen. To supply a token for one session, set `BGG_TUI_API_TOKEN` or `BGG_API_TOKEN`. The first variable takes precedence.
 
 ## Configuration
 
-Configuration file is created on first launch in your OS's default config directory (`bgg-tui/config.toml`). You can check the exact path in the Settings screen. Settings can also be changed from the Settings screen within the app.
+Configuration file is created on first launch in your OS's default config directory (`bgg-tui/config.toml`). You can check the exact path in the Settings screen. Set `BGG_TUI_CONFIG_PATH` to choose a different settings file.
 
 | Section | Key | Description |
 |---------|-----|-------------|
@@ -88,7 +88,7 @@ Configuration file is created on first launch in your OS's default config direct
 | `interface` | `list_density` | List item spacing |
 | `interface` | `date_format` | Date display format |
 | `display` | `show_images` | Show board game thumbnail images |
-| `display` | `image_protocol` | Image protocol: `auto` detects terminal support, `kitty` forces Kitty protocol, `off` disables |
+| `display` | `image_protocol` | With `auto` or `kitty`, show covers when the terminal reports Kitty graphics support. Select `off` to hide covers |
 | `display` | `list_width` | List screen content width |
 | `display` | `thread_width` | Forum thread display width |
 | `display` | `detail_width` | Game detail display width |
@@ -98,7 +98,7 @@ Configuration file is created on first launch in your OS's default config direct
 
 ## Special Thanks
 
-- [Charm](https://charm.sh/) for the amazing TUI toolkit — [Bubble Tea](https://github.com/charmbracelet/bubbletea), [Bubbles](https://github.com/charmbracelet/bubbles), and [Lip Gloss](https://github.com/charmbracelet/lipgloss)
+- [Chasen](https://github.com/hiroaqii/chasen) and [Chasen UI](https://github.com/hiroaqii/chasen-ui) for the terminal runtime and widgets
 - [BoardGameGeek](https://boardgamegeek.com/) for providing the [XML API 2](https://boardgamegeek.com/wiki/page/BGG_XML_API2)
 
 ## License

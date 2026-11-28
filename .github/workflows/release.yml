@@ -2,41 +2,172 @@ name: Release
 
 on:
   push:
-    tags:
-      - "v*"
+    tags: ["v*"]
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
-  release:
-    runs-on: ubuntu-latest
+  package:
+    runs-on: macos-26
+    timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
+      - uses: mlugg/setup-zig@v2
         with:
-          fetch-depth: 0
-
-      - uses: actions/setup-go@v5
-        with:
-          go-version-file: ./go.mod
-          cache: true
-          cache-dependency-path: ./go.sum
-
-      - name: Check for release notes
-        id: release_notes
+          version: 0.17.1
+      - run: zig build test
+      - name: Build archives and Homebrew cask
+        run: python3 scripts/package.py "${GITHUB_REF_NAME#v}"
+      - name: Check release checksums and archive layout
+        working-directory: dist
         run: |
-          if [ -f RELEASE_NOTES.md ]; then
-            echo "exists=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "exists=false" >> "$GITHUB_OUTPUT"
+          shasum -a 256 -c bgg-tui_*_checksums.txt
+          for archive in *.tar.gz; do
+            diff -u <(printf '%s\n' LICENSE README.md bgg-tui) <(tar -tzf "$archive" | LC_ALL=C sort)
+          done
+          tar -xzf bgg-tui_darwin_arm64.tar.gz bgg-tui
+          test "$(./bgg-tui --version)" = "${GITHUB_REF_NAME#v}"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release
+          path: |
+            dist/*.tar.gz
+            dist/*_checksums.txt
+            dist/bgg-tui.rb
+          if-no-files-found: error
+
+  verify-cask:
+    needs: package
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        os: [macos-26, ubuntu-24.04]
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: release
+          path: dist
+      - name: Install the candidate cask from local archives
+        run: |
+          if [[ "$RUNNER_OS" == Linux ]]; then eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"; fi
+          brew tap-new --no-git local/bgg-check
+          casks="$(brew --repository local/bgg-check)/Casks"
+          mkdir -p "$casks"
+          sed "s|https://github.com/hiroaqii/bgg-tui/releases/download/v#{version}|file://$PWD/dist|g" dist/bgg-tui.rb > "$casks/bgg-tui.rb"
+          brew install --cask local/bgg-check/bgg-tui
+          test "$(bgg-tui --version)" = "${GITHUB_REF_NAME#v}"
+
+  publish:
+    needs: verify-cask
+    concurrency:
+      group: bgg-tui-release-publish
+      queue: max
+    permissions:
+      contents: write
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v8
+        with:
+          name: release
+          path: dist
+      - name: Publish archives and checksums
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          notes=(--generate-notes)
+          if test -s RELEASE_NOTES.md && awk -v tag="$GITHUB_REF_NAME" '
+            /^#+[[:space:]]/ {
+              count = split($0, words, /[^[:alnum:].+-]+/)
+              for (i = 1; i <= count; i++) if (words[i] == tag) found = 1
+              exit
+            }
+            END { exit !found }
+          ' RELEASE_NOTES.md; then
+            notes=(--notes-file RELEASE_NOTES.md)
+          fi
+          state="$RUNNER_TEMP/release.json"
+          read_release() { gh release view "$GITHUB_REF_NAME" --json isDraft,assets > "$state"; }
+          if ! read_release; then
+            gh release create "$GITHUB_REF_NAME" --verify-tag --draft "${notes[@]}"
+            read_release
           fi
 
-      - uses: goreleaser/goreleaser-action@v6
+          draft=$(jq -r .isDraft "$state")
+          files=(dist/*.tar.gz dist/*_checksums.txt)
+          missing=()
+          interrupted=()
+          verify_asset() {
+            local file=$1 sha
+            sha=$(sha256sum "$file" | cut -d' ' -f1)
+            jq -e --arg name "${file##*/}" --arg digest "sha256:$sha" \
+              '.assets | any(.name == $name and .state == "uploaded" and .digest == $digest)' "$state" >/dev/null || {
+              echo "Release asset differs from candidate: ${file##*/}" >&2
+              return 1
+            }
+          }
+          for file in "${files[@]}"; do
+            if [[ "$draft" == true ]] && id=$(jq -er --arg name "${file##*/}" '
+              .assets[] | select(.name == $name and .state == "starter" and .size == 0 and (.digest // "") == "")
+              | .apiUrl | capture("/releases/assets/(?<id>[0-9]+)$").id
+            ' "$state"); then
+              interrupted+=("$id")
+              missing+=("$file")
+            elif jq -e --arg name "${file##*/}" '.assets | any(.name == $name)' "$state" >/dev/null; then
+              verify_asset "$file"
+            elif [[ "$draft" == true ]]; then
+              missing+=("$file")
+            else
+              echo "Published release is missing ${file##*/}" >&2
+              exit 1
+            fi
+          done
+          # A failed GitHub upload can leave an empty starter. Delete only that
+          # draft placeholder by ID, then upload without replacing existing files.
+          for id in "${interrupted[@]}"; do
+            gh api --method DELETE "repos/$GITHUB_REPOSITORY/releases/assets/$id"
+          done
+          if (( ${#missing[@]} )); then
+            gh release upload "$GITHUB_REF_NAME" "${missing[@]}"
+          fi
+          if [[ "$draft" == true ]]; then
+            read_release
+            for file in "${files[@]}"; do verify_asset "$file"; done
+            gh release edit "$GITHUB_REF_NAME" --draft=false
+          fi
+          test "$(gh release view "$GITHUB_REF_NAME" --json isDraft --jq .isDraft)" = false
+      - uses: actions/checkout@v6
         with:
-          version: latest
-          args: >-
-            release --clean
-            ${{ steps.release_notes.outputs.exists == 'true' && '--release-notes=RELEASE_NOTES.md' || '' }}
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          HOMEBREW_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+          repository: hiroaqii/homebrew-bgg-tui
+          token: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+          path: tap
+      - name: Update Homebrew tap
+        run: |
+          tap_note=$(python3 - <<'PYTHON'
+          import os
+          from pathlib import Path
+          import re
+
+          def precedence(version):
+              core, _, suffix = version.split("+", 1)[0].partition("-")
+              parts = tuple(int(n) for n in core.split("."))
+              identifiers = tuple((0, int(s)) if s.isdigit() else (1, s) for s in suffix.split("."))
+              return parts, not suffix, identifiers
+
+          cask = Path("tap/Casks/bgg-tui.rb")
+          if cask.exists():
+              current = re.search(r'^\s*version "([^"]+)"', cask.read_text(), re.MULTILINE)[1]
+              candidate = os.environ["GITHUB_REF_NAME"].removeprefix("v")
+              if current != candidate and precedence(current) >= precedence(candidate):
+                  print(f"Keeping the existing tap version {current} on a retry for {candidate}.")
+          PYTHON
+          )
+          if [[ -n "$tap_note" ]]; then echo "$tap_note"; exit 0; fi
+          install -D -m 0644 dist/bgg-tui.rb tap/Casks/bgg-tui.rb
+          git -C tap config user.name github-actions
+          git -C tap config user.email 41898282+github-actions[bot]@users.noreply.github.com
+          git -C tap add Casks/bgg-tui.rb
+          if git -C tap diff --cached --quiet; then exit 0; fi
+          git -C tap commit -m "Update bgg-tui to $GITHUB_REF_NAME"
+          git -C tap push
