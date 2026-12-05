@@ -2,7 +2,7 @@
 //! game that was drawn, including after sorting or filtering by status.
 const std = @import("std");
 const chasen = @import("chasen");
-const ui = @import("chasen_ui");
+const ui = chasen.ui;
 const bgg = @import("../bgg/root.zig");
 const jobs = @import("../jobs.zig");
 

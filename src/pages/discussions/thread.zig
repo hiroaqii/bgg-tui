@@ -2,7 +2,7 @@
 //! directly and never reparses a post or allocates a new copy of its body.
 const std = @import("std");
 const chasen = @import("chasen");
-const ui = @import("chasen_ui");
+const ui = chasen.ui;
 const types = @import("../../bgg/types.zig");
 const config = @import("../../config.zig");
 const display = @import("../../shell/display.zig");

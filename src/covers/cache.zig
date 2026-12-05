@@ -2,7 +2,7 @@
 //! credentials and only publish a validated, complete response via rename.
 const std = @import("std");
 const builtin = @import("builtin");
-const graphics = @import("chasen_graphics");
+const graphics = @import("chasen").graphics;
 const Io = std.Io;
 const Allocator = std.mem.Allocator;
 

@@ -2,8 +2,8 @@
 //! game and one Chasen runtime, even when two games share an image URL.
 const std = @import("std");
 const chasen = @import("chasen");
-const ui = @import("chasen_ui");
-const graphics = @import("chasen_graphics_chasen");
+const ui = chasen.ui;
+const graphics = chasen.graphics_chasen;
 const display = @import("../shell/display.zig");
 const cache = @import("cache.zig");
 

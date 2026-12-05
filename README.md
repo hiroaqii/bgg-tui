@@ -1,6 +1,6 @@
 # bgg-tui
 
-A terminal user interface for [BoardGameGeek](https://boardgamegeek.com/), built with the [Chasen](https://github.com/hiroaqii/chasen) terminal runtime and [Chasen UI](https://github.com/hiroaqii/chasen-ui) widgets.
+A terminal user interface for [BoardGameGeek](https://boardgamegeek.com/), built with the terminal runtime and widgets from [Chasen](https://github.com/hiroaqii/chasen).
 
 > **Note:** This app uses the [BGG XML API 2](https://boardgamegeek.com/wiki/page/BGG_XML_API2). You must register and obtain a bearer token at <https://boardgamegeek.com/applications> before using this app.
 
@@ -69,7 +69,7 @@ On macOS, Gatekeeper may block the first launch of a browser-downloaded binary b
 
 ### Build from source
 
-Use Zig 0.17.1. The build downloads the pinned public Chasen, Chasen UI and XML packages.
+Use Zig 0.17.1. The build downloads [Chasen 0.2.0](https://github.com/hiroaqii/chasen/releases/tag/chasen-v0.2.0) and a pinned revision of zig-xml.
 
 ```bash
 git clone https://github.com/hiroaqii/bgg-tui.git

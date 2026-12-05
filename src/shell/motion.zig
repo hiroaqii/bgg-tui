@@ -2,7 +2,7 @@
 //! screen reveal paint the same deterministic transition on a clipped surface.
 const std = @import("std");
 const chasen = @import("chasen");
-const anim = @import("chasen_anim");
+const anim = chasen.anim;
 const Kind = anim.TransitionKind;
 const edge: chasen.Color = .{ .rgb = .{ 0x4e, 0xcd, 0xc4 } };
 const glitch_glyphs = [_][]const u8{ "@", "#", "$", "%", "&", "*", "!", "?", "+", "=", "~", "^", "x", "X", "░", "▒", "▓", "█" };

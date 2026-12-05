@@ -1,6 +1,6 @@
 const std = @import("std");
 const chasen = @import("chasen");
-const ui = @import("chasen_ui");
+const ui = chasen.ui;
 
 pub const Palette = struct {
     accent: chasen.Color,

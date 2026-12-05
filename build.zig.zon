@@ -8,21 +8,9 @@
             .url = "git+https://github.com/ianprime0509/zig-xml.git#4beab29d68ab308af4bd12a4fc4187c24fdad0d6",
             .hash = "xml-0.2.2-ZTbP35N4AgAN3HBgWmBp_LAQ0MIPKW17GAGMwx4DHGYK",
         },
-        .chasen_graphics = .{
-            .url = "git+https://github.com/hiroaqii/chasen-graphics.git#4ce19739fcf9935f907fef7d22a83eed1d1243d8",
-            .hash = "chasen_graphics-0.1.5-VJW4uhlgAwAGO84AOi7Mv10tyJjRs0gRXu8Oc-Y7KnBe",
-        },
-        .chasen_anim = .{
-            .url = "git+https://github.com/hiroaqii/chasen-anim.git#e90a580f8a24d392a1c9553c46278543390d9136",
-            .hash = "chasen_anim-0.1.3-EKZpPqD-AADyFTjWQLYTPCkvLo7Y4z2jbqNnTjt2snyW",
-        },
         .chasen = .{
-            .url = "git+https://github.com/hiroaqii/chasen.git#4aac7b54c273fa513eeed98b377756adfa6f5d16",
-            .hash = "chasen-0.1.6-lvlHSeAbDAAVXP8Kqg01dfGFYalQSbw0pGgfdDVGRCuq",
-        },
-        .chasen_ui = .{
-            .url = "git+https://github.com/hiroaqii/chasen-ui.git#9824babf2002b9047e4080009c74f72844674b5d",
-            .hash = "chasen_ui-0.1.6-ATsSa3hWCgAQl9lVhFbtv09l-H9OB_rWYX4UjNQfC_Ai",
+            .url = "https://github.com/hiroaqii/chasen/releases/download/chasen-v0.2.0/chasen-0.2.0.tar.gz",
+            .hash = "chasen-0.2.0-lvlHSSREAADHoXoTbFv_BnC50ZDhIg-_JZmTs5Hv5QLF",
         },
     },
     .paths = .{ "build.zig", "build.zig.zon", "src", "LICENSE", "README.md" },

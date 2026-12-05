@@ -18,7 +18,7 @@ pub fn main(init: std.process.Init) !void {
     app.env = init.environ_map;
     try chasen.runWith(.{
         .runtime = .{ .allocator = init.gpa, .io = init.io },
-        .terminal = .{ .env_map = init.environ_map, .image_path_loader = @import("chasen_graphics_chasen").decodedImagePathLoader },
+        .terminal = .{ .env_map = init.environ_map, .image_path_loader = chasen.graphics_chasen.decodedImagePathLoader },
     }, app);
 }
 

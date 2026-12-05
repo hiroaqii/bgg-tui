@@ -2,7 +2,7 @@
 //! until Enter saves it or Escape discards it.
 const std = @import("std");
 const chasen = @import("chasen");
-const ui = @import("chasen_ui");
+const ui = chasen.ui;
 const config = @import("../config.zig");
 const display = @import("../shell/display.zig");
 const motion = @import("../shell/motion.zig");
