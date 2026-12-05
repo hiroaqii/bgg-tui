@@ -1,11 +1,11 @@
-## bgg-tui v0.4.0
+## bgg-tui v0.4.1
 
-bgg-tui is now written in Zig, using Chasen and Chasen UI. It reads your existing settings and BGG API token from the same config file.
+bgg-tui now builds against the [Chasen 0.2.0 release](https://github.com/hiroaqii/chasen/releases/tag/chasen-v0.2.0). The build uses a single dependency for the terminal runtime, widgets, animations and cover images.
 
 ### Installing and upgrading
 
-- **Homebrew** — Install with `brew install hiroaqii/tap/bgg-tui`. If you installed version 0.3.1 or earlier as a cask, first run `brew uninstall --cask hiroaqii/bgg-tui/bgg-tui`.
-- **mise** — Install this release with `mise use -g github:hiroaqii/bgg-tui@0.4.0`.
+- **Homebrew** — Upgrade the formula with `brew update && brew upgrade hiroaqii/tap/bgg-tui`, or install it with `brew install hiroaqii/tap/bgg-tui`.
+- **mise** — Install this release with `mise use -g github:hiroaqii/bgg-tui@0.4.1`.
 - **Release archives** — Download the archive for macOS or Linux on Intel/AMD x86-64 or ARM64. The release includes SHA-256 checksums for all four archives.
 
-Run `bgg-tui --version` to check the installed version.
+Run `bgg-tui --version` to confirm it prints `0.4.1`.
