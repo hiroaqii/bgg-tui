@@ -36,18 +36,6 @@ pub fn key(e: chasen.Event, cp: u21) bool {
     return e == .key_press and e.key_press.matches(cp, .{});
 }
 
-/// Copies printable pasted scalars to the input in this dispatch.
-pub fn edit(input: *ui.TextInput, e: chasen.Event) !void {
-    if (e == .paste) {
-        const view = std.unicode.Utf8View.init(e.paste) catch return;
-        var iter = view.iterator();
-        while (iter.nextCodepoint()) |cp| {
-            if (cp < ' ' or (cp >= 0x7f and cp <= 0x9f)) continue;
-            try input.update(.{ .insert = cp });
-        }
-    } else if (input.handleEvent(e)) |msg| try input.update(msg);
-}
-
 pub const List = struct {
     allocator: std.mem.Allocator,
     owner: ?jobs.Reply = null,
@@ -62,7 +50,9 @@ pub const List = struct {
     status_count: usize = 0,
 
     pub fn init(a: std.mem.Allocator, placeholder: []const u8) !List {
-        return .{ .allocator = a, .filter = try ui.TextInput.init(a, .{ .placeholder = placeholder }) };
+        return .{ .allocator = a, .filter = try ui.TextInput.init(a, .{
+            .placeholder = placeholder,
+        }) };
     }
 
     pub fn deinit(self: *List) void {
@@ -145,9 +135,7 @@ pub const List = struct {
             if (key(e, chasen.Key.escape)) {
                 self.filtering = false;
                 try self.filter.update(.clear);
-            } else {
-                try edit(&self.filter, e);
-            }
+            } else if (try self.filter.applyEvent(e) != .handled) return .none;
             self.rebuild();
         } else if (key(e, '/')) {
             self.filtering = true;

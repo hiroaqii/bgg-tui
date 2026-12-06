@@ -16,11 +16,10 @@ const Editor = union(enum) {
     text: ui.TextInput,
     secret: ui.PasswordInput,
 
-    fn input(self: *Editor) *ui.TextInput {
-        return switch (self.*) {
-            .text => &self.text,
-            .secret => &self.secret.input,
-        };
+    fn deinit(self: *Editor) void {
+        switch (self.*) {
+            inline else => |*widget| widget.deinit(),
+        }
     }
 
     fn view(self: *const Editor, surface: *chasen.Surface) void {
@@ -46,7 +45,7 @@ pub const State = struct {
     }
 
     fn close(self: *State) void {
-        if (self.mode == .edit) self.mode.edit.input().deinit();
+        if (self.mode == .edit) self.mode.edit.deinit();
         self.mode = .browse;
         self.notice = "";
     }
@@ -72,33 +71,39 @@ pub const State = struct {
     }
 
     pub fn event(self: *State, ev: chasen.Event, store: *config.Store, io: std.Io, frame: u64) !Action {
-        if (self.mode == .edit and ev == .paste) {
-            try paste(self.mode.edit.input(), ev.paste);
+        const escape = ev == .key_press and ev.key_press.matches(chasen.Key.escape, .{});
+        if (escape and !self.browsing()) {
+            self.close();
+            return .none;
+        }
+        if (self.mode == .edit) {
+            switch (self.mode.edit) {
+                inline else => |*input| switch (try input.applyEvent(ev)) {
+                    .ignored => {},
+                    .handled => if (ev == .key_press) {
+                        self.notice = "";
+                    },
+                    .submit => {
+                        const text = std.mem.trim(u8, input.text(), " \t\r\n");
+                        const keep_token = self.field == .token and text.len == 0;
+                        if (keep_token or try self.save(store, io, text)) self.close();
+                    },
+                },
+            }
             return .none;
         }
         if (ev != .key_press) return .none;
         const key = ev.key_press;
-        if (!self.browsing() and key.matches(chasen.Key.escape, .{})) {
-            self.close();
-            return .none;
-        }
         self.notice = "";
         switch (self.mode) {
+            .edit => unreachable,
             .picker => |*picker| {
                 if (key.matches(chasen.Key.enter, .{})) {
                     if (try self.save(store, io, picker.value())) self.close();
                 } else picker.move(key, frame);
             },
-            .edit => |*editor| {
-                const input = editor.input();
-                const command = input.handleEvent(ev) orelse return .none;
-                if (command == .submit) {
-                    const text = std.mem.trim(u8, input.text(), " \t\r\n");
-                    if ((self.field == .token and text.len == 0) or try self.save(store, io, text)) self.close();
-                } else try input.update(command);
-            },
             .browse => {
-                if (key.matches(chasen.Key.escape, .{}) or key.matches('q', .{})) return .quit;
+                if (escape or key.matches('q', .{})) return .quit;
                 if (key.matches('m', .{})) return .menu;
                 if (key.matches('?', .{})) return .help;
                 const i: usize = @backingInt(self.field);
@@ -121,7 +126,12 @@ pub const State = struct {
                 const next = (picker_mod.choiceIndex(options, store.image_protocol) + 1) % options.len;
                 _ = try self.save(store, io, options[next]);
             },
-            .token => self.mode = .{ .edit = .{ .secret = try ui.PasswordInput.init(self.allocator, .{ .placeholder = "Enter API token" }) } },
+            .token => {
+                const secret = try ui.PasswordInput.init(self.allocator, .{
+                    .placeholder = "Enter API token",
+                });
+                self.mode = .{ .edit = .{ .secret = secret } };
+            },
             .username, .list_width, .thread_width, .detail_width => {
                 var buf: [5]u8 = undefined;
                 const value = switch (self.field) {
@@ -250,14 +260,6 @@ pub const State = struct {
     }
 };
 
-fn paste(input: *ui.TextInput, bytes: []const u8) !void {
-    const utf8 = std.unicode.Utf8View.init(bytes) catch return;
-    var scalars = utf8.iterator();
-    while (scalars.nextCodepoint()) |cp| {
-        if (cp >= ' ' and !(cp >= 0x7f and cp <= 0x9f)) try input.update(.{ .insert = cp });
-    }
-}
-
 fn press(state: *State, store: *config.Store, key: u21) !Action {
     const bytes = [_]u8{@truncate(key)};
     return state.event(.{ .key_press = .{ .codepoint = key, .text = if (key >= 32 and key < 127) &bytes else null } }, store, std.testing.io, 0);
@@ -293,6 +295,7 @@ test "picker previews current option without changing committed settings and con
 test "text drafts survive invalid widths and consume help and menu keys" {
     var store = config.Store.defaults(std.testing.allocator);
     defer store.deinit();
+    try store.setText(.username, "🔧");
     var state = try State.init(std.testing.allocator);
     defer state.deinit();
     for (0..8) |_| _ = try press(&state, &store, 'j');
@@ -303,22 +306,45 @@ test "text drafts survive invalid widths and consume help and menu keys" {
     _ = try press(&state, &store, chasen.Key.enter);
     try std.testing.expect(!state.browsing());
     try std.testing.expectEqual(@as(u16, 40), store.list_width);
-    _ = try press(&state, &store, '2');
-    _ = try press(&state, &store, '3');
+    _ = try state.event(.{ .key_press = .{
+        .codepoint = chasen.Key.multicodepoint,
+        .text = "23",
+    } }, &store, std.testing.io, 0);
     _ = try press(&state, &store, chasen.Key.enter);
     try std.testing.expectEqual(@as(u16, 123), store.list_width);
     for (0..3) |_| _ = try press(&state, &store, 'j');
     _ = try press(&state, &store, chasen.Key.enter);
-    _ = try state.event(.{ .paste = "Café" }, &store, std.testing.io, 5);
+    _ = try press(&state, &store, chasen.Key.home);
+    _ = try state.event(.{ .paste = "Café👩\t\u{200d}🚀" }, &store, std.testing.io, 5);
     _ = try press(&state, &store, '?');
     _ = try press(&state, &store, 'm');
     _ = try press(&state, &store, chasen.Key.enter);
-    try std.testing.expectEqualStrings("Café?m", store.username);
-    _ = try press(&state, &store, 'j');
+    try std.testing.expectEqualStrings("Café👩‍🚀?m🔧", store.username);
+}
+
+test "settings masks the token draft and preserves the credential on cancel or empty submit" {
+    var store = config.Store.defaults(std.testing.allocator);
+    defer store.deinit();
+    try store.setToken("fixture");
+    var state = try State.init(std.testing.allocator);
+    defer state.deinit();
+    state.field = .token;
     _ = try press(&state, &store, chasen.Key.enter);
-    _ = try state.event(.{ .paste = "draft-secret" }, &store, std.testing.io, 6);
+    _ = try state.event(.{ .key_press = .{
+        .codepoint = chasen.Key.multicodepoint,
+        .text = "draft\u{301}👩‍🚀",
+    } }, &store, std.testing.io, 0);
+    var field: chasen.testing.TestSurface = undefined;
+    try field.init(9, 1);
+    defer field.deinit();
+    state.mode.edit.view(&field.surface);
+    try field.expectSnapshot("******   ");
     _ = try press(&state, &store, chasen.Key.escape);
-    try std.testing.expectEqualStrings("", store.token);
+    try std.testing.expectEqualStrings("fixture", store.token);
+    _ = try press(&state, &store, chasen.Key.enter);
+    _ = try press(&state, &store, chasen.Key.enter);
+    try std.testing.expect(state.browsing());
+    try std.testing.expectEqualStrings("fixture", store.token);
 }
 
 test "settings cannot commit a draft if saving fails" {

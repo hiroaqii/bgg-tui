@@ -32,6 +32,7 @@ pub const App = struct {
 
     pub const Msg = union(enum) {
         pub const undelivered_policy = .deinit;
+        /// The app consumes borrowed key and paste text only during the synchronous update.
         input: chasen.Event,
         reply: jobs.Reply,
         browser: browser.Result,

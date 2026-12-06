@@ -33,7 +33,9 @@ pub const State = struct {
     save_error: ?anyerror = null,
 
     pub fn init(allocator: std.mem.Allocator) !State {
-        return .{ .token = try ui.PasswordInput.init(allocator, .{ .placeholder = "Paste BGG API token" }) };
+        return .{ .token = try ui.PasswordInput.init(allocator, .{
+            .placeholder = "Paste BGG API token",
+        }) };
     }
 
     pub fn deinit(self: *State) void {
@@ -63,24 +65,10 @@ pub const State = struct {
     }
 
     pub fn setupEvent(self: *State, event: chasen.Event) !Action {
-        if (event == .paste) {
-            // The Chasen event buffer expires after this dispatch.
-            const utf8 = std.unicode.Utf8View.init(event.paste) catch return .none;
-            var scalars = utf8.iterator();
-            while (scalars.nextCodepoint()) |cp| {
-                if (cp < ' ' or (cp >= 0x7f and cp <= 0x9f)) continue;
-                try self.token.update(.{ .insert = cp });
-            }
-            return .none;
-        }
         if (event == .key_press and event.key_press.matches(chasen.Key.escape, .{})) return .quit;
-        const msg = self.token.handleEvent(event) orelse return .none;
-        if (msg == .submit) {
-            const text = std.mem.trim(u8, self.token.text(), " \t\r\n");
-            return if (text.len == 0) .none else .{ .submit_token = text };
-        }
-        try self.token.update(msg);
-        return .none;
+        if (try self.token.applyEvent(event) != .submit) return .none;
+        const text = std.mem.trim(u8, self.token.text(), " \t\r\n");
+        return if (text.len == 0) .none else .{ .submit_token = text };
     }
 
     pub fn viewMenu(self: *const State, body: *chasen.Surface, p: display.Palette, configured: bool) !void {

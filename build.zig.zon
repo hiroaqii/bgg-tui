@@ -9,8 +9,8 @@
             .hash = "xml-0.2.2-ZTbP35N4AgAN3HBgWmBp_LAQ0MIPKW17GAGMwx4DHGYK",
         },
         .chasen = .{
-            .url = "https://github.com/hiroaqii/chasen/releases/download/chasen-v0.2.0/chasen-0.2.0.tar.gz",
-            .hash = "chasen-0.2.0-lvlHSSREAADHoXoTbFv_BnC50ZDhIg-_JZmTs5Hv5QLF",
+            .url = "https://github.com/hiroaqii/chasen/releases/download/chasen-v0.2.1/chasen-0.2.1.tar.gz",
+            .hash = "chasen-0.2.1-lvlHSSREAADd68ehMeJmyACkzxmwmN9y3c4ZXGCOb4ET",
         },
     },
     .paths = .{ "build.zig", "build.zig.zon", "src", "LICENSE", "README.md" },

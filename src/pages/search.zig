@@ -49,23 +49,24 @@ pub const State = struct {
     pub fn event(self: *State, e: chasen.Event) !catalog.Action {
         if (self.screen == .input) {
             if (catalog.key(e, chasen.Key.escape)) return .menu;
-            if (catalog.key(e, chasen.Key.enter)) {
-                const query = std.mem.trim(u8, self.input.text(), " \t\r\n");
-                if (query.len < 3) {
-                    self.pending.kind = null;
-                    self.error_text = "Search query must be at least 3 characters";
-                    return .none;
-                }
-                self.error_text = null;
-                self.screen = .results;
-                return self.pending.start(.{ .search = query });
+            if (try self.input.applyEvent(e) != .submit) return .none;
+            const query = std.mem.trim(u8, self.input.text(), " \t\r\n");
+            if (query.len < 3) {
+                self.pending.kind = null;
+                self.error_text = "Search query must be at least 3 characters";
+                return .none;
             }
-            try catalog.edit(&self.input, e);
-            return .none;
+            self.error_text = null;
+            self.screen = .results;
+            return self.pending.start(.{ .search = query });
         }
         if (catalog.key(e, 'b')) {
-            self.screen = .input;
-            return .none;
+            // A composed key in the filter can report 'b' as its base codepoint.
+            const text = e.key_press.text orelse "";
+            if (!self.list.filtering or text.len == 0 or std.ascii.eqlIgnoreCase(text, "b")) {
+                self.screen = .input;
+                return .none;
+            }
         }
         if (self.pending.kind == null and self.error_text == null) {
             if (try self.list.event(e)) |action| return action;
@@ -155,7 +156,10 @@ test "invalid search, superseded response and returning to the query" {
     _ = try state.event(.{ .key_press = .{ .codepoint = '/' } });
     _ = try state.event(.{ .paste = "a" });
     try std.testing.expect(!state.allowsHelp());
-    _ = try state.event(.{ .key_press = .{ .codepoint = 'b' } });
+    _ = try state.event(.{ .key_press = .{ .codepoint = 'b', .text = "b\u{301}" } });
+    try std.testing.expectEqualStrings("ab\u{301}", state.list.filter.text());
+    _ = try state.event(.{ .key_press = .{ .codepoint = 'b', .text = "b" } });
+    try std.testing.expectEqual(.input, state.screen);
     try std.testing.expectEqualStrings("q?xy", state.input.text());
     var store = config.Store.defaults(std.testing.allocator);
     _ = try state.enter(&store);

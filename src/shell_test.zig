@@ -4,7 +4,7 @@ const Store = @import("config.zig").Store;
 const App = @import("app.zig").App;
 const Screen = @FieldType(App, "screen");
 
-test "first launch accepts a pasted token without treating its question mark as help" {
+test "setup pastes a whole token before an emoji and returns to the menu on Enter" {
     var store = Store.defaults(std.testing.allocator);
     defer store.deinit();
     var ctx: chasen.testing.TestCtx(App.Msg) = undefined;
@@ -13,13 +13,57 @@ test "first launch accepts a pasted token without treating its question mark as 
     var app = App.create(&store);
     try app.init(&ctx.ctx);
     defer app.deinit(.{ .allocator = std.testing.allocator, .io = std.testing.io });
-    const paste = app.handleEvent(.{ .paste = "draft?token" }).?;
-    try app.update(paste, &ctx.ctx);
-    try app.update(app.handleEvent(.{ .key_press = .{ .codepoint = chasen.Key.enter } }).?, &ctx.ctx);
-    try std.testing.expectEqualStrings("draft?token", store.token);
+    try dispatch(&app, &ctx, .{ .paste = "🔧!" });
+    try send(&app, &ctx, chasen.Key.home);
+    var pasted = "e\u{301}👩\t\u{200d}\r\n🚀\x7f\u{85}?".*;
+    try dispatch(&app, &ctx, .{ .paste = &pasted });
+    @memset(&pasted, 0);
+    try dispatch(&app, &ctx, .{ .paste = "bad\xff" });
+    try send(&app, &ctx, chasen.Key.enter);
+    try std.testing.expectEqualStrings("e\u{301}👩‍🚀?🔧!", store.token);
+    try std.testing.expectEqualStrings("", app.home.?.token.text());
     try std.testing.expectEqual(Screen.menu, app.screen);
-    try app.update(app.handleEvent(.{ .key_press = .{ .codepoint = '?' } }).?, &ctx.ctx);
+    try send(&app, &ctx, '?');
     try std.testing.expect(app.help);
+    try dispatch(&app, &ctx, .{ .paste = "ignored by help" });
+    try std.testing.expect(app.help);
+    try send(&app, &ctx, chasen.Key.escape);
+    try std.testing.expect(!app.help);
+    try std.testing.expect(!ctx.shouldQuit());
+    try send(&app, &ctx, chasen.Key.escape);
+    try std.testing.expect(ctx.shouldQuit());
+}
+
+test "search inserts one composed key before existing combining text" {
+    const a = std.testing.allocator;
+    var store = Store.defaults(a);
+    defer store.deinit();
+    try store.setToken("fixture");
+    var tc: chasen.testing.TestCtx(App.Msg) = undefined;
+    tc.init(a, std.testing.io);
+    defer tc.deinit();
+    var app = App.create(&store);
+    try app.init(&tc.ctx);
+    defer app.deinit(.{ .allocator = a, .io = std.testing.io });
+
+    try send(&app, &tc, '/');
+    try dispatch(&app, &tc, .{ .paste = "\u{301}tail" });
+    try send(&app, &tc, chasen.Key.home);
+    var composed = "👩‍🚀e\u{308}".*;
+    try dispatch(&app, &tc, .{ .key_press = .{
+        .codepoint = chasen.Key.multicodepoint,
+        .text = &composed,
+    } });
+    @memset(&composed, 0);
+    try dispatch(&app, &tc, .{ .key_press = .{ .codepoint = 'x', .text = "x\xff" } });
+    try dispatch(&app, &tc, .{ .key_press = .{ .codepoint = '?', .text = "?" } });
+    try std.testing.expectEqualStrings(
+        "👩‍🚀e\u{308}\u{301}?tail",
+        app.library.?.search.input.text(),
+    );
+    try std.testing.expect(!app.help);
+    try send(&app, &tc, chasen.Key.escape);
+    try std.testing.expectEqual(Screen.menu, app.screen);
 }
 
 test "a search finishing behind the menu keeps its results without navigating" {
@@ -38,7 +82,7 @@ test "a search finishing behind the menu keeps its results without navigating" {
         .{ .paste = "猫" },
         .{ .key_press = .{ .codepoint = chasen.Key.enter } },
         .{ .key_press = .{ .codepoint = 'm' } },
-    }) |event| try app.update(app.handleEvent(event).?, &tc.ctx);
+    }) |event| try dispatch(&app, &tc, event);
     try std.testing.expectEqual(Screen.menu, app.screen);
     const page = &app.library.?.search;
     try app.update(.{ .reply = .{
@@ -63,7 +107,7 @@ test "opening a sorted and filtered game returns to the same search selection" {
     try app.init(&tc.ctx);
     defer app.deinit(.{ .allocator = a, .io = std.testing.io });
     try send(&app, &tc, '/');
-    try app.update(.{ .input = .{ .paste = "game" } }, &tc.ctx);
+    try dispatch(&app, &tc, .{ .paste = "game" });
     try send(&app, &tc, chasen.Key.enter);
     const page = &app.library.?.search;
     try app.update(.{ .reply = .{ .generation = page.pending.generation, .kind = .search, .arena = .init(a), .data = .{ .search = &.{
@@ -71,8 +115,15 @@ test "opening a sorted and filtered game returns to the same search selection" {
     } } } }, &tc.ctx);
     try send(&app, &tc, 's');
     try send(&app, &tc, '/');
-    try app.update(.{ .input = .{ .paste = "alpha" } }, &tc.ctx);
+    try dispatch(&app, &tc, .{ .paste = "pha" });
+    try send(&app, &tc, chasen.Key.home);
+    try dispatch(&app, &tc, .{ .key_press = .{
+        .codepoint = chasen.Key.multicodepoint,
+        .text = "al",
+    } });
+    try std.testing.expectEqualStrings("alpha", page.list.filter.text());
     try send(&app, &tc, chasen.Key.down);
+    try dispatch(&app, &tc, .{ .paste = "bad\xff" });
     try send(&app, &tc, chasen.Key.enter);
     try std.testing.expectEqual(Screen.reader, app.screen);
     try std.testing.expectEqual(@as(u32, 19), app.reader.?.detail.id);
@@ -95,5 +146,9 @@ test "opening a sorted and filtered game returns to the same search selection" {
     try std.testing.expectEqualStrings("game", page.input.text());
 }
 fn send(app: *App, tc: *chasen.testing.TestCtx(App.Msg), cp: u21) !void {
-    try app.update(app.handleEvent(.{ .key_press = .{ .codepoint = cp } }).?, &tc.ctx);
+    try dispatch(app, tc, .{ .key_press = .{ .codepoint = cp } });
+}
+
+fn dispatch(app: *App, tc: *chasen.testing.TestCtx(App.Msg), event: chasen.Event) !void {
+    try app.update(app.handleEvent(event).?, &tc.ctx);
 }

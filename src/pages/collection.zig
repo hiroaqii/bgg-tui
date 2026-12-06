@@ -36,7 +36,10 @@ pub const State = struct {
 
     pub fn enter(self: *State, store: *const config.Store) !catalog.Action {
         if (!std.mem.eql(u8, self.saved_default, store.username)) {
-            var input = try ui.TextInput.init(self.list.allocator, .{ .placeholder = "BGG username", .value = store.username });
+            var input = try ui.TextInput.init(self.list.allocator, .{
+                .placeholder = "BGG username",
+                .value = store.username,
+            });
             errdefer input.deinit();
             const remembered = try self.list.allocator.dupe(u8, store.username);
             self.list.allocator.free(self.saved_default);
@@ -87,8 +90,7 @@ pub const State = struct {
         switch (self.screen) {
             .form => {
                 if (catalog.key(e, chasen.Key.escape)) return .menu;
-                if (catalog.key(e, chasen.Key.enter)) return self.submit();
-                try catalog.edit(&self.username, e);
+                if (try self.username.applyEvent(e) == .submit) return self.submit();
             },
             .loading => {
                 if (catalog.key(e, chasen.Key.escape)) return .menu;
@@ -253,8 +255,15 @@ test "default username is editable and a status toggle remaps selected source be
     defer state.deinit();
     try std.testing.expect(try state.enter(&store) == .none);
     const enter_key: chasen.Event = .{ .key_press = .{ .codepoint = chasen.Key.enter } };
+    const home_key: chasen.Event = .{ .key_press = .{ .codepoint = chasen.Key.home } };
+    _ = try state.event(home_key, &store, std.testing.io);
+    _ = try state.event(.{ .key_press = .{
+        .codepoint = chasen.Key.multicodepoint,
+        .text = "e\u{301}?",
+    } }, &store, std.testing.io);
     const load = (try state.event(enter_key, &store, std.testing.io)).request;
-    try std.testing.expectEqualStrings("example", load.query.collection);
+    try std.testing.expectEqualStrings("e\u{301}?example", load.query.collection);
+    try std.testing.expectEqualStrings("example", store.username);
     _ = try state.accept(.{ .generation = load.generation, .kind = .collection, .arena = .init(a), .data = .{
         .collection = &.{ .{ .id = 1, .status = 2 }, .{ .id = 19, .status = 1 } },
     } });
