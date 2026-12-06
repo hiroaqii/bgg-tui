@@ -69,7 +69,7 @@ On macOS, Gatekeeper may block the first launch of a browser-downloaded binary b
 
 ### Build from source
 
-Use Zig 0.17.1. The build downloads [Chasen 0.2.0](https://github.com/hiroaqii/chasen/releases/tag/chasen-v0.2.0) and a pinned revision of zig-xml.
+Use Zig 0.17.1. The build downloads the versions of Chasen and zig-xml pinned in [build.zig.zon](build.zig.zon).
 
 ```bash
 git clone https://github.com/hiroaqii/bgg-tui.git
@@ -82,7 +82,7 @@ zig build run -- --version
 
 The executable is installed at `zig-out/bin/bgg-tui`. Tests use bundled BGG fixtures and a local HTTP server. With a BGG API token set in `BGG_TUI_API_TOKEN` or `BGG_API_TOKEN`, run `zig build check-live-api` to check an authenticated request.
 
-On macOS with the Command Line Tools for Xcode installed, run `python3 scripts/package.py 0.4.2 --output dist` to build release candidates. On Linux, supply an Apple SDK with `--macos-sdk /path/to/MacOSX.sdk`. The command generates Linux and macOS archives for amd64 and arm64, a checksum manifest, and the matching Homebrew formula.
+On macOS with the Command Line Tools for Xcode installed, run `python3 scripts/package.py 0.4.3 --output dist` to build release candidates. On Linux, supply an Apple SDK with `--macos-sdk /path/to/MacOSX.sdk`. The command generates Linux and macOS archives for amd64 and arm64, a checksum manifest, and the matching Homebrew formula.
 
 ## Getting Started
 
