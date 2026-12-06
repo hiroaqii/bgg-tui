@@ -21,14 +21,9 @@ pub const State = struct {
         } else if (std.mem.eql(u8, name, "lines-cross")) .lines_cross else if (std.mem.eql(u8, name, "code-rain")) .code_rain else std.meta.stringToEnum(Kind, name) orelse .none;
         self.transition = .init(kind, switch (kind) {
             .none => 0,
-            .fade, .sweep => 84,
-            .glitch => 192,
-            .code_rain, .warp => 96,
+            .glitch => 180,
             .dissolve => 60,
-            .spiral => 104,
-            .scanline => 110,
-            .iris, .lines, .lines_cross => 90,
-            .shutter => 72,
+            .fade, .sweep, .code_rain, .shutter, .iris, .lines, .lines_cross, .spiral, .scanline, .warp => 72,
         });
     }
 
@@ -275,13 +270,14 @@ test "scanline reveals successive rows and ceases to change completed frames" {
     defer terminal.deinit();
     var animation: State = .{};
     animation.start("scanline", 10);
-    for ([_]u64{ 0, 55, 110 }, [_]u16{ 0, 2, 3 }) |frame, visible| {
+    const last_frame = animation.transition.max_frame;
+    for ([_]u64{ 0, last_frame / 2, last_frame }, [_]u16{ 0, 2, 3 }) |frame, visible| {
         animation.transition.frame = frame;
         for (0..4) |y| _ = terminal.surface.borrowTextAt(0, @intCast(y), "Game", .{});
         animation.draw(&terminal.surface);
         try terminal.expectCellText(0, visible, "G");
         if (visible < 3) try terminal.expectCellText(0, visible + 1, " ");
-        if (frame < 110) {
+        if (frame < last_frame) {
             const cell = terminal.surface.readCell(0, visible).?;
             try std.testing.expect(cell.style.bold);
         }

@@ -1,11 +1,11 @@
-## bgg-tui v0.4.1
+## bgg-tui v0.4.2
 
-bgg-tui now builds against the [Chasen 0.2.0 release](https://github.com/hiroaqii/chasen/releases/tag/chasen-v0.2.0). The build uses a single dependency for the terminal runtime, widgets, animations and cover images.
+Screen transitions now take about 1.2 seconds at 60 fps for fade, sweep, code-rain, warp, spiral, scanline, iris, lines, lines-cross and shutter. Glitch takes about 3 seconds and dissolve takes about 1 second. You can preview each effect in **Settings → Transition**.
 
 ### Installing and upgrading
 
 - **Homebrew** — Upgrade the formula with `brew update && brew upgrade hiroaqii/tap/bgg-tui`, or install it with `brew install hiroaqii/tap/bgg-tui`.
-- **mise** — Install this release with `mise use -g github:hiroaqii/bgg-tui@0.4.1`.
+- **mise** — Install this release with `mise use -g github:hiroaqii/bgg-tui@0.4.2`.
 - **Release archives** — Download the archive for macOS or Linux on Intel/AMD x86-64 or ARM64. The release includes SHA-256 checksums for all four archives.
 
-Run `bgg-tui --version` to confirm it prints `0.4.1`.
+Run `bgg-tui --version` to confirm it prints `0.4.2`.
