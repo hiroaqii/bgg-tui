@@ -61,11 +61,19 @@ pub const Picker = struct {
             if (y < skipped or y >= skipped + visible_rows) continue;
             const row = first_row + @as(u16, @intCast(y - skipped));
             const col: u16 = if (i < rows) 0 else @max(20, content.size().width / 2);
-            _ = content.borrowTextAt(col, row, if (i == self.selected) "> " else "  ", .{ .bold = i == self.selected });
-            _ = content.borrowTextAt(col + 2, row, if (i == self.committed) "*" else " ", if (i == self.committed) .{ .fg = p.accent } else p.muted);
+            _ = content.borrowTextAt(
+                .{ .col = col, .row = row },
+                if (i == self.selected) "> " else "  ",
+                .{ .bold = i == self.selected },
+            );
+            _ = content.borrowTextAt(
+                .{ .col = col + 2, .row = row },
+                if (i == self.committed) "*" else " ",
+                if (i == self.committed) .{ .fg = p.accent } else p.muted,
+            );
             if (i == self.selected) {
                 motion.focus(&content, col + 4, row, item, p.focus, if (self.field == .selection) self.value() else "none", frame);
-            } else _ = content.borrowTextAt(col + 4, row, item, .{});
+            } else _ = content.borrowTextAt(.{ .col = col + 4, .row = row }, item, .{});
         }
     }
 
@@ -83,7 +91,7 @@ pub const Picker = struct {
                 1 => p.title,
                 else => p.subtle,
             };
-            _ = area.borrowTextAt(1, @intCast(row), line, style);
+            _ = area.borrowTextAt(.{ .col = 1, .row = @intCast(row) }, line, style);
         }
         var animation: motion.State = .{};
         animation.start(self.value(), self.started);

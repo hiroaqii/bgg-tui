@@ -172,13 +172,19 @@ pub const State = struct {
             .{ .heading = "Load collection", .description = "Enter a BGG username and press Enter." }, "load");
 
         var area = layout.listArea(body, store.list_width);
-        _ = area.borrowTextAt(0, 0, "Collection", p.title);
+        _ = area.borrowTextAt(.{ .col = 0, .row = 0 }, "Collection", p.title);
         if (self.screen == .loading) {
             layout.loading(&area, "Collection", "Loading BoardGameGeek collection...", p, frame);
             return layout.footer(&area, p, &.{layout.hint("Esc", "menu")}, 1);
         }
 
-        if (self.save_failed) _ = area.borrowTextAt(0, 1, "Could not save status filter. Press Enter to retry.", p.muted);
+        if (self.save_failed) {
+            _ = area.borrowTextAt(
+                .{ .col = 0, .row = 1 },
+                "Could not save status filter. Press Enter to retry.",
+                p.muted,
+            );
+        }
         try self.drawStatus(&area, p);
         if (self.list.status_count == 0) {
             if (self.list.games.len == 0) {
@@ -210,7 +216,7 @@ pub const State = struct {
 
     fn drawStatus(self: *const State, area: *chasen.Surface, p: display.Palette) !void {
         if (self.list.status_mask == 0) {
-            _ = area.borrowTextAt(0, 3, "Status: All", p.subtle);
+            _ = area.borrowTextAt(.{ .col = 0, .row = 3 }, "Status: All", p.subtle);
             return;
         }
         var labels: [status_names.len][]const u8 = undefined;
@@ -221,23 +227,35 @@ pub const State = struct {
             count += 1;
         }
         const text = try std.mem.join(area.frameAllocator(), ", ", labels[0..count]);
-        _ = try area.printAt(0, 3, p.subtle, "Status: {s}", .{text});
+        _ = try area.printAt(.{ .col = 0, .row = 3 }, p.subtle, "Status: {s}", .{text});
     }
 
     fn drawPicker(self: *const State, area: *chasen.Surface, p: display.Palette, focus: ui.FocusList) void {
         const top = @max(5, area.size().height -| (picker_rows + 1));
-        _ = area.borrowTextAt(0, top, "Status Filter", .{ .bold = true, .fg = .gray });
+        _ = area.borrowTextAt(
+            .{ .col = 0, .row = top },
+            "Status Filter",
+            .{ .bold = true, .fg = .gray },
+        );
         for (0..status_names.len + 1) |i| {
             const row = top + 1 + @as(u16, @intCast(i));
             if (row >= area.size().height) break;
-            _ = area.borrowTextAt(0, row, if (focus.isFocused(i)) "> " else "  ", .{ .bold = focus.isFocused(i) });
+            _ = area.borrowTextAt(
+                .{ .col = 0, .row = row },
+                if (focus.isFocused(i)) "> " else "  ",
+                .{ .bold = focus.isFocused(i) },
+            );
             if (i == status_names.len) {
-                _ = area.borrowTextAt(6, row, "Show All (clear)", p.muted);
+                _ = area.borrowTextAt(.{ .col = 6, .row = row }, "Show All (clear)", p.muted);
                 break;
             }
             const checked = self.list.status_mask & statusBit(i) != 0;
-            _ = area.borrowTextAt(2, row, if (checked) "[x]" else "[ ]", .{ .fg = if (checked) p.accent else .gray });
-            _ = area.borrowTextAt(6, row, status_names[i], .{});
+            _ = area.borrowTextAt(
+                .{ .col = 2, .row = row },
+                if (checked) "[x]" else "[ ]",
+                .{ .fg = if (checked) p.accent else .gray },
+            );
+            _ = area.borrowTextAt(.{ .col = 6, .row = row }, status_names[i], .{});
         }
     }
 };

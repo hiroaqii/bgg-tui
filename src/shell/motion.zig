@@ -49,12 +49,11 @@ pub const State = struct {
             .warp, .lines, .lines_cross => drawMovingRows(surface, self.transition.kind, p),
             else => for (0..size.height) |y| {
                 for (0..size.width) |x| {
-                    const col: u16 = @intCast(x);
-                    const row: u16 = @intCast(y);
-                    const cell = surface.readCell(col, row) orelse continue;
+                    const pos: chasen.Position = .{ .col = @intCast(x), .row = @intCast(y) };
+                    const cell = surface.readCell(pos) orelse continue;
                     if (cell.isBlank() and self.transition.kind != .iris) continue;
-                    const changed = self.transform(cell, col, row, p, size);
-                    if (!cell.eql(changed)) surface.writeCell(col, row, changed);
+                    const changed = self.transform(cell, pos.col, pos.row, p, size);
+                    if (!cell.eql(changed)) surface.writeCellBorrowed(pos, changed);
                 }
             },
         }
@@ -131,7 +130,7 @@ fn drawWipe(area: *chasen.Surface, kind: Kind, p: f32) void {
             if (x >= size.width) return;
             area.clear(.{ .col = x, .row = 0, .width = size.width - x, .height = size.height });
             if (x > 0) for (0..size.height) |y| {
-                _ = area.borrowTextAt(x, @intCast(y), "▌", .{ .fg = edge });
+                _ = area.borrowTextAt(.{ .col = x, .row = @intCast(y) }, "▌", .{ .fg = edge });
             };
         },
         .scanline => {
@@ -140,10 +139,11 @@ fn drawWipe(area: *chasen.Surface, kind: Kind, p: f32) void {
             area.clear(.{ .col = 0, .row = y + 1, .width = size.width, .height = size.height - y - 1 });
             for (0..size.width) |i| {
                 const x: u16 = @intCast(i);
-                var cell = area.readCell(x, y) orelse continue;
+                const pos: chasen.Position = .{ .col = x, .row = y };
+                var cell = area.readCell(pos) orelse continue;
                 if (cell.isBlank()) continue;
                 cell.style = .{ .fg = edge, .bold = true };
-                area.writeCell(x, y, cell);
+                area.writeCellBorrowed(pos, cell);
             }
         },
         .shutter => {
@@ -153,8 +153,20 @@ fn drawWipe(area: *chasen.Surface, kind: Kind, p: f32) void {
             area.clear(.{ .col = 0, .row = 0, .width = size.width, .height = top });
             area.clear(.{ .col = 0, .row = bottom, .width = size.width, .height = size.height - bottom });
             for (0..size.width) |x| {
-                if (top > 0) _ = area.borrowTextAt(@intCast(x), top - 1, "─", .{ .fg = edge });
-                if (bottom < size.height) _ = area.borrowTextAt(@intCast(x), bottom, "─", .{ .fg = edge });
+                if (top > 0) {
+                    _ = area.borrowTextAt(
+                        .{ .col = @intCast(x), .row = top - 1 },
+                        "─",
+                        .{ .fg = edge },
+                    );
+                }
+                if (bottom < size.height) {
+                    _ = area.borrowTextAt(
+                        .{ .col = @intCast(x), .row = bottom },
+                        "─",
+                        .{ .fg = edge },
+                    );
+                }
             }
         },
         else => unreachable,
@@ -172,7 +184,7 @@ fn drawMovingRows(area: *chasen.Surface, kind: Kind, p: f32) void {
         } else {
             var width = size.width;
             while (width > 0) : (width -= 1) {
-                const cell = area.readCell(width - 1, row) orelse continue;
+                const cell = area.readCell(.{ .col = width - 1, .row = row }) orelse continue;
                 if (!cell.isBlank()) break;
             }
             const delay = f(row) / f(size.height) * 0.6;
@@ -193,9 +205,12 @@ fn shift(area: *chasen.Surface, row: u16, width: u16, offset: i32, clear_spaces:
     for (0..width) |i| {
         const dst: u16 = @intCast(if (offset > 0) width - i - 1 else i);
         const src = @as(i32, dst) - offset;
-        const original = if (src >= 0 and src < width) area.readCell(@intCast(src), row) else null;
+        const original = if (src >= 0 and src < width) area.readCell(.{ .col = @intCast(src), .row = row }) else null;
         const cell = original orelse chasen.Cell.blank;
-        area.writeCell(dst, row, if (cell.char.width != 1 or (clear_spaces and cell.isBlank())) .blank else cell);
+        area.writeCellBorrowed(
+            .{ .col = dst, .row = row },
+            if (cell.char.width != 1 or (clear_spaces and cell.isBlank())) .blank else cell,
+        );
     }
 }
 
@@ -220,7 +235,7 @@ pub fn focus(surface: *chasen.Surface, col: u16, row: u16, text: []const u8, bas
         else => {},
     }
     if (effect == .none or effect == .blink or effect == .invert) {
-        _ = surface.borrowTextAt(col, row, text, style);
+        _ = surface.borrowTextAt(.{ .col = col, .row = row }, text, style);
         return;
     }
     const wave_colors = [_][3]u8{ .{ 255, 107, 107 }, .{ 255, 230, 109 }, .{ 78, 205, 196 }, .{ 69, 183, 209 }, .{ 150, 206, 180 } };
@@ -259,7 +274,7 @@ pub fn focus(surface: *chasen.Surface, col: u16, row: u16, text: []const u8, bas
             },
             else => unreachable,
         }
-        _ = surface.borrowTextAt(x, row, bytes, style);
+        _ = surface.borrowTextAt(.{ .col = x, .row = row }, bytes, style);
         x +|= width;
     }
 }
@@ -273,12 +288,18 @@ test "scanline reveals successive rows and ceases to change completed frames" {
     const last_frame = animation.transition.max_frame;
     for ([_]u64{ 0, last_frame / 2, last_frame }, [_]u16{ 0, 2, 3 }) |frame, visible| {
         animation.transition.frame = frame;
-        for (0..4) |y| _ = terminal.surface.borrowTextAt(0, @intCast(y), "Game", .{});
+        for (0..4) |y| {
+            _ = terminal.surface.borrowTextAt(
+                .{ .col = 0, .row = @intCast(y) },
+                "Game",
+                .{},
+            );
+        }
         animation.draw(&terminal.surface);
-        try terminal.expectCellText(0, visible, "G");
-        if (visible < 3) try terminal.expectCellText(0, visible + 1, " ");
+        try terminal.expectCellText(.{ .col = 0, .row = visible }, "G");
+        if (visible < 3) try terminal.expectCellText(.{ .col = 0, .row = visible + 1 }, " ");
         if (frame < last_frame) {
-            const cell = terminal.surface.readCell(0, visible).?;
+            const cell = terminal.surface.readCell(.{ .col = 0, .row = visible }).?;
             try std.testing.expect(cell.style.bold);
         }
     }
@@ -295,12 +316,12 @@ test "all configured transitions accept a small surface and finish without alter
         animation.start(name, 42);
         try std.testing.expectEqual(!std.mem.eql(u8, name, "none"), animation.active());
         for (0..animation.transition.max_frame + 1) |_| {
-            _ = terminal.surface.borrowTextAt(0, 0, "港湾 Game", .{});
+            _ = terminal.surface.borrowTextAt(.{ .col = 0, .row = 0 }, "港湾 Game", .{});
             animation.draw(&terminal.surface);
             animation.step();
         }
-        try terminal.expectCellText(0, 0, "港");
-        try terminal.expectCellText(5, 0, "G");
+        try terminal.expectCellText(.{ .col = 0, .row = 0 }, "港");
+        try terminal.expectCellText(.{ .col = 5, .row = 0 }, "G");
     }
 }
 
@@ -312,14 +333,14 @@ test "sweep edge and unrevealed styled spaces match the terminal transitions" {
     animation.start("sweep", 0);
     animation.transition.frame = animation.transition.max_frame / 2;
     animation.draw(&terminal.surface);
-    try terminal.expectCellText(9, 0, "▌");
+    try terminal.expectCellText(.{ .col = 9, .row = 0 }, "▌");
 
-    _ = terminal.surface.borrowTextAt(3, 1, " ", .{ .reverse = true });
+    _ = terminal.surface.borrowTextAt(.{ .col = 3, .row = 1 }, " ", .{ .reverse = true });
     animation.start("warp", 0);
     animation.draw(&terminal.surface);
-    try std.testing.expect(!terminal.surface.readCell(7, 1).?.style.reverse);
-    _ = terminal.surface.borrowTextAt(0, 0, " ", .{ .reverse = true });
+    try std.testing.expect(!terminal.surface.readCell(.{ .col = 7, .row = 1 }).?.style.reverse);
+    _ = terminal.surface.borrowTextAt(.{ .col = 0, .row = 0 }, " ", .{ .reverse = true });
     animation.start("iris", 0);
     animation.draw(&terminal.surface);
-    try std.testing.expect(!terminal.surface.readCell(0, 0).?.style.reverse);
+    try std.testing.expect(!terminal.surface.readCell(.{ .col = 0, .row = 0 }).?.style.reverse);
 }

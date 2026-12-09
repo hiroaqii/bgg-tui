@@ -82,11 +82,21 @@ pub const Thread = struct {
         var area = display.center(body, store.thread_width, body.size().height);
         const l = layout(store, area.size().height);
         if (data) |t| {
-            _ = area.borrowTextAt(0, l.title, t.subject, p.title);
-            _ = try area.printAt(0, l.title + 1, p.subtle, "{d} posts · {s}", .{ t.articles.len, if (self.newest) @as([]const u8, "↓New") else "↑Old" });
+            _ = area.borrowTextAt(.{ .col = 0, .row = l.title }, t.subject, p.title);
+            _ = try area.printAt(
+                .{ .col = 0, .row = l.title + 1 },
+                p.subtle,
+                "{d} posts · {s}",
+                .{ t.articles.len, if (self.newest) @as([]const u8, "↓New") else "↑Old" },
+            );
             try self.doc.draw(&area, l.top, l.visible, self.offset, p);
             if (self.open_failed) {
-                _ = try area.printAt(0, l.top + l.visible, p.focus, "Open https://boardgamegeek.com/thread/{d}", .{id});
+                _ = try area.printAt(
+                    .{ .col = 0, .row = l.top + l.visible },
+                    p.focus,
+                    "Open https://boardgamegeek.com/thread/{d}",
+                    .{id},
+                );
             }
         } else {
             const message = ui.MessageBlock.init(.{

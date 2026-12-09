@@ -107,7 +107,12 @@ pub const State = struct {
         }
         var area = layout.listArea(body, store.list_width);
         const sort_label = if (self.list.alphabetical) "name" else "relevance";
-        _ = try area.printAt(0, 0, p.title, "Search Results ({s})", .{sort_label});
+        _ = try area.printAt(
+            .{ .col = 0, .row = 0 },
+            p.title,
+            "Search Results ({s})",
+            .{sort_label},
+        );
         if (self.list.filtering and self.list.games.len != 0) layout.textField(&area, &self.list.filter, 4, "Filter: ", p.subtle);
         if (self.pending.kind != null) {
             layout.loading(&area, "Search Results", "Searching BoardGameGeek...", p, frame);
@@ -119,7 +124,7 @@ pub const State = struct {
             layout.message(&area, "No matches", "No search results match the filter.", true);
         } else {
             try layout.position(&area, &self.list, "", p);
-            _ = area.borrowTextAt(10, 2, sort_label, p.subtle);
+            _ = area.borrowTextAt(.{ .col = 10, .row = 2 }, sort_label, p.subtle);
             var list_area = layout.rows(&area, if (self.list.filtering) 6 else 4, 2, area.size().width);
             try layout.names(&list_area, &self.list, p, .{ .name = store.selection, .frame = frame });
         }

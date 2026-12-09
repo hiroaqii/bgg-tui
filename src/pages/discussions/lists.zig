@@ -74,9 +74,9 @@ pub fn forums(body: *chasen.Surface, palette: display.Palette, game: []const u8,
     for (labels.items[visible.start..visible.end], visible.start..) |label, i| {
         const y: u16 = @intCast(4 + i - visible.start);
         if (i == focus) {
-            _ = block.borrowTextAt(x, y, ">", .{});
+            _ = block.borrowTextAt(.{ .col = x, .row = y }, ">", .{});
             motion.focus(&block, x + 2, y, label, palette.focus, selection, frame);
-        } else _ = block.borrowTextAt(x + 2, y, label, .{});
+        } else _ = block.borrowTextAt(.{ .col = x + 2, .row = y }, label, .{});
     }
     try display.hints(&block, block.size().height -| 1, &forum_hints, palette, true, 1);
 }
@@ -84,8 +84,13 @@ pub fn forums(body: *chasen.Surface, palette: display.Palette, game: []const u8,
 pub fn topics(body: *chasen.Surface, p: display.Palette, title: []const u8, list: ?bgg.Topics, focus: usize, failure: ?anyerror, style: []const u8, today: i64, selection: []const u8, frame: u64) !void {
     var area = display.center(body, 88, 34);
     if (list) |page| {
-        _ = area.borrowTextAt(0, 0, title, p.title);
-        _ = try area.printAt(0, 2, p.subtle, "Page {d} / {d}", .{ page.page, page.total_pages });
+        _ = area.borrowTextAt(.{ .col = 0, .row = 0 }, title, p.title);
+        _ = try area.printAt(
+            .{ .col = 0, .row = 2 },
+            p.subtle,
+            "Page {d} / {d}",
+            .{ page.page, page.total_pages },
+        );
         if (page.items.len == 0) guidance(&area, "No threads", "BGG did not return threads for this forum page.", null);
         const available = area.size().height -| 5;
         const range = ui.ListViewport.visibleRange(page.items.len, focus, @max(1, available / 2));
@@ -93,11 +98,11 @@ pub fn topics(body: *chasen.Surface, p: display.Palette, title: []const u8, list
             const y: u16 = @intCast(4 + (i - range.start) * 2);
             if (y >= area.size().height -| 1) break;
             if (i == focus) {
-                _ = area.borrowTextAt(0, y, ">", .{});
+                _ = area.borrowTextAt(.{ .col = 0, .row = y }, ">", .{});
                 motion.focus(&area, 2, y, topic.subject, p.focus, selection, frame);
-            } else _ = area.borrowTextAt(2, y, topic.subject, .{});
+            } else _ = area.borrowTextAt(.{ .col = 2, .row = y }, topic.subject, .{});
             if (y + 1 < area.size().height -| 1) {
-                _ = try area.printAt(4, y + 1, p.subtle, "{s} · {s} · {d} replies", .{
+                _ = try area.printAt(.{ .col = 4, .row = y + 1 }, p.subtle, "{s} · {s} · {d} replies", .{
                     try date.render(area.frameAllocator(), topic.last_post_date, style, today), topic.author, topic.num_articles -| 1,
                 });
             }

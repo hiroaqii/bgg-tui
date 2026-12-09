@@ -88,10 +88,10 @@ test "shell keeps status outside a rounded content panel" {
     const p = Palette.init("mono");
     try std.testing.expect(p.focus.reverse);
     var body = frame(&terminal.surface, p, "rounded", "BoardGameGeek");
-    _ = body.borrowTextAt(0, 0, "Body", .{});
+    _ = body.borrowTextAt(.{ .col = 0, .row = 0 }, "Body", .{});
     try status(&terminal.surface, "dev", "Main Menu", "?: help");
-    try terminal.expectCellText(0, 0, "╭");
-    try terminal.expectCellText(2, 2, "B");
-    try terminal.expectCellText(0, 10, "╰");
-    try terminal.expectCellText(0, 11, "b");
+    try terminal.expectCellText(.{ .col = 0, .row = 0 }, "╭");
+    try terminal.expectCellText(.{ .col = 2, .row = 2 }, "B");
+    try terminal.expectCellText(.{ .col = 0, .row = 10 }, "╰");
+    try terminal.expectCellText(.{ .col = 0, .row = 11 }, "b");
 }

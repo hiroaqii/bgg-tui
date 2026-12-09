@@ -50,10 +50,21 @@ pub const Document = struct {
         const offset = @min(max, position);
         for (self.lines.items[offset..][0..@min(height, self.lines.items.len - offset)], 0..) |row, i| {
             const y = top +| @as(u16, @intCast(i));
-            _ = surface.borrowTextAt(0, y, row.label, palette.title);
-            _ = surface.borrowTextAt(row.col, y, row.text, if (row.muted) palette.subtle else .{});
+            _ = surface.borrowTextAt(.{ .col = 0, .row = y }, row.label, palette.title);
+            _ = surface.borrowTextAt(
+                .{ .col = row.col, .row = y },
+                row.text,
+                if (row.muted) palette.subtle else .{},
+            );
         }
-        if (max > 0) _ = try surface.printAt(0, top +| height, palette.subtle, "({d}/{d})", .{ offset + 1, max + 1 });
+        if (max > 0) {
+            _ = try surface.printAt(
+                .{ .col = 0, .row = top +| height },
+                palette.subtle,
+                "({d}/{d})",
+                .{ offset + 1, max + 1 },
+            );
+        }
     }
 };
 

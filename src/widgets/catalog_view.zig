@@ -27,7 +27,7 @@ pub fn footer(area: *chasen.Surface, p: display.Palette, hints: []const ui.key_h
 
 pub fn textField(area: *chasen.Surface, input: *const ui.TextInput, row: u16, prefix: []const u8, style: chasen.TextStyle) void {
     const col = chasen.text.displayWidth(prefix);
-    _ = area.borrowTextAt(0, row, prefix, style);
+    _ = area.borrowTextAt(.{ .col = 0, .row = row }, prefix, style);
     var field = area.child(.{ .col = col, .row = row, .width = area.size().width -| col, .height = 1 });
     input.view(&field, .{});
 }
@@ -36,13 +36,13 @@ pub const Guidance = struct { heading: []const u8, description: []const u8 };
 
 pub fn prompt(body: *chasen.Surface, p: display.Palette, input: *const ui.TextInput, title: []const u8, prefix: []const u8, guidance: Guidance, submit: []const u8) !void {
     var area = display.center(body, 56, 9);
-    _ = area.borrowTextAt(0, 0, title, p.title);
+    _ = area.borrowTextAt(.{ .col = 0, .row = 0 }, title, p.title);
     var field_area = area.child(.{ .col = 0, .row = 2, .width = if (prefix.len == 0) @min(area.size().width, 48) else area.size().width, .height = 1 });
     textField(&field_area, input, 0, prefix, p.subtle);
     var heading_style = p.muted;
     heading_style.bold = true;
-    _ = area.borrowTextAt(0, 4, guidance.heading, heading_style);
-    _ = area.borrowTextAt(0, 5, guidance.description, p.muted);
+    _ = area.borrowTextAt(.{ .col = 0, .row = 4 }, guidance.heading, heading_style);
+    _ = area.borrowTextAt(.{ .col = 0, .row = 5 }, guidance.description, p.muted);
     try footer(&area, p, &.{ hint("Enter", submit), hint("Esc", "menu") }, 1);
 }
 
@@ -78,7 +78,12 @@ pub fn rows(area: *chasen.Surface, top: u16, bottom: u16, width: u16) chasen.Sur
 }
 
 pub fn position(area: *chasen.Surface, list: *const catalog.List, legend: []const u8, p: display.Palette) !void {
-    _ = try area.printAt(0, 2, p.subtle, "{d}/{d}{s}", .{ list.focus.focused() + 1, list.visible.items.len, legend });
+    _ = try area.printAt(
+        .{ .col = 0, .row = 2 },
+        p.subtle,
+        "{d}/{d}{s}",
+        .{ list.focus.focused() + 1, list.visible.items.len, legend },
+    );
 }
 
 pub fn names(area: *chasen.Surface, list: *const catalog.List, p: display.Palette, selection: Selection) !void {

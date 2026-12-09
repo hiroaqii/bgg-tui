@@ -203,33 +203,43 @@ pub const State = struct {
         var area = display.center(body, 72, 27);
         const height = area.size().height;
         if (self.mode != .edit) area.hideCursor();
-        _ = area.borrowTextAt(0, 0, "Settings", p.title);
+        _ = area.borrowTextAt(.{ .col = 0, .row = 0 }, "Settings", p.title);
         var y: u16 = 2;
         for (Field.all) |field| {
             if (field.section()) |heading| {
                 if (field != .theme) y += 1;
                 if (y >= height) return;
-                _ = area.borrowTextAt(0, y, heading, p.muted);
+                _ = area.borrowTextAt(.{ .col = 0, .row = y }, heading, p.muted);
                 y += 1;
             }
             if (y >= height) return;
             try self.drawRow(&area, y, field, store, p, frame);
             y += 1;
         }
-        if (y + 1 < height) _ = area.borrowTextAt(0, y + 1, try self.hints(area.frameAllocator()), p.subtle);
+        if (y + 1 < height) {
+            _ = area.borrowTextAt(
+                .{ .col = 0, .row = y + 1 },
+                try self.hints(area.frameAllocator()),
+                p.subtle,
+            );
+        }
         if (self.mode == .picker) self.mode.picker.view(&area, p, frame);
     }
 
     fn drawRow(self: *const State, area: *chasen.Surface, y: u16, field: Field, store: *const config.Store, p: display.Palette, frame: u64) !void {
         const focused = self.field == field;
         const label = if (field == .path) store.path orelse "(unknown)" else field.label();
-        _ = area.borrowTextAt(0, y, if (focused) "> " else "  ", .{ .dim = !focused });
+        _ = area.borrowTextAt(
+            .{ .col = 0, .row = y },
+            if (focused) "> " else "  ",
+            .{ .dim = !focused },
+        );
         if (focused) {
             motion.focus(area, 2, y, label, p.focus, self.effective(store, .selection), frame);
-        } else _ = area.borrowTextAt(2, y, label, .{});
+        } else _ = area.borrowTextAt(.{ .col = 2, .row = y }, label, .{});
         if (field == .path) return;
         const col = field.valueColumn();
-        _ = area.borrowTextAt(col - 2, y, ":", .{});
+        _ = area.borrowTextAt(.{ .col = col - 2, .row = y }, ":", .{});
         if (focused and self.mode == .edit) {
             var input = area.child(.{ .col = col, .row = y, .width = area.size().width -| col, .height = 1 });
             self.mode.edit.view(&input);
@@ -237,10 +247,14 @@ pub const State = struct {
         }
         const text = if (focused and self.mode == .picker) self.mode.picker.value() else try field.display(area.frameAllocator(), store);
         if (field.bracketed()) {
-            _ = area.borrowTextAt(col, y, "[", .{});
-            _ = area.borrowTextAt(col + 1, y, text, .{});
-            _ = area.borrowTextAt(col + 1 + chasen.text.displayWidth(text), y, "]", .{});
-        } else _ = area.borrowTextAt(col, y, text, .{});
+            _ = area.borrowTextAt(.{ .col = col, .row = y }, "[", .{});
+            _ = area.borrowTextAt(.{ .col = col + 1, .row = y }, text, .{});
+            _ = area.borrowTextAt(
+                .{ .col = col + 1 + chasen.text.displayWidth(text), .row = y },
+                "]",
+                .{},
+            );
+        } else _ = area.borrowTextAt(.{ .col = col, .row = y }, text, .{});
     }
 
     fn hints(self: *const State, a: std.mem.Allocator) ![]const u8 {
@@ -280,9 +294,9 @@ test "picker previews current option without changing committed settings and con
     try terminal.init(116, 31);
     defer terminal.deinit();
     try settings.view(&terminal.surface, &store, display.Palette.init("blue"), 0);
-    try terminal.expectCellText(22, 2, "S");
-    try terminal.expectCellText(47, 11, "*");
-    try terminal.expectCellText(45, 12, ">");
+    try terminal.expectCellText(.{ .col = 22, .row = 2 }, "S");
+    try terminal.expectCellText(.{ .col = 47, .row = 11 }, "*");
+    try terminal.expectCellText(.{ .col = 45, .row = 12 }, ">");
     _ = try press(&settings, &store, chasen.Key.escape);
     try std.testing.expectEqualStrings("default", settings.effective(&store, .theme));
     _ = try press(&settings, &store, chasen.Key.enter);

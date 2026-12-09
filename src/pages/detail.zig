@@ -118,9 +118,21 @@ pub const State = struct {
         if (self.game() != null) {
             try self.document.draw(&area, top, height, self.scroll, p);
         } else if (self.reply) |r| {
-            _ = try area.printAt(0, top, p.focus, "Failed to load game: {s}", .{@errorName(r.failure orelse error.NoGame)});
-        } else _ = area.borrowTextAt(0, top, "Loading game detail...", p.subtle);
-        if (self.open_failed) _ = try area.printAt(0, top +| height +| 1, p.focus, "Open https://boardgamegeek.com/boardgame/{d}", .{self.id});
+            _ = try area.printAt(
+                .{ .col = 0, .row = top },
+                p.focus,
+                "Failed to load game: {s}",
+                .{@errorName(r.failure orelse error.NoGame)},
+            );
+        } else _ = area.borrowTextAt(.{ .col = 0, .row = top }, "Loading game detail...", p.subtle);
+        if (self.open_failed) {
+            _ = try area.printAt(
+                .{ .col = 0, .row = top +| height +| 1 },
+                p.focus,
+                "Open https://boardgamegeek.com/boardgame/{d}",
+                .{self.id},
+            );
+        }
         try display.hints(&area, top +| height +| 2, &.{
             ui.key_hint.item("↑/↓/j/k", "scroll"),
             ui.key_hint.item("o", "open BGG"),

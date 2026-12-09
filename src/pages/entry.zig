@@ -99,12 +99,23 @@ pub const State = struct {
 
     pub fn viewSetup(self: *const State, body: *chasen.Surface, p: display.Palette, can_save: bool) !void {
         var area = display.center(body, 56, 9);
-        _ = area.borrowTextAt(0, 0, "Setup BGG API token", p.title);
-        _ = area.borrowTextAt(0, 2, "BGG API access requires a token.", p.muted);
-        _ = area.borrowTextAt(0, 3, "Enter a token to continue to the main menu.", p.muted);
+        _ = area.borrowTextAt(.{ .col = 0, .row = 0 }, "Setup BGG API token", p.title);
+        _ = area.borrowTextAt(.{ .col = 0, .row = 2 }, "BGG API access requires a token.", p.muted);
+        _ = area.borrowTextAt(
+            .{ .col = 0, .row = 3 },
+            "Enter a token to continue to the main menu.",
+            p.muted,
+        );
         var field = area.child(.{ .col = 0, .row = 5, .width = @min(48, area.size().width), .height = 1 });
         self.token.view(&field, .{});
-        if (self.save_error) |err| _ = try area.printAt(0, 6, p.focus, "Could not save token ({s})", .{@errorName(err)});
+        if (self.save_error) |err| {
+            _ = try area.printAt(
+                .{ .col = 0, .row = 6 },
+                p.focus,
+                "Could not save token ({s})",
+                .{@errorName(err)},
+            );
+        }
         const enter_hint = if (can_save) "save token and continue" else "use token for this session";
         try display.hints(&area, 7, &.{ ui.key_hint.item("Enter", enter_hint), ui.key_hint.item("Esc", "quit") }, p, false, 1);
     }
@@ -146,17 +157,23 @@ pub fn help(surface: *chasen.Surface, p: display.Palette, border: []const u8, ve
     const footer_row = area.size().height - 1;
     var row: u16 = 4;
     inline for (help_sections) |section| {
-        if (row < footer_row) _ = area.borrowTextAt(0, row, section[0], p.title);
+        if (row < footer_row) _ = area.borrowTextAt(.{ .col = 0, .row = row }, section[0], p.title);
         row += 1;
         for (section[1]) |item| {
             if (row >= footer_row) break;
-            _ = area.borrowTextAt(0, row, item.keys, p.focus);
-            _ = area.borrowTextAt(18, row, item.action, p.muted);
+            _ = area.borrowTextAt(.{ .col = 0, .row = row }, item.keys, p.focus);
+            _ = area.borrowTextAt(.{ .col = 18, .row = row }, item.action, p.muted);
             row += 1;
         }
         row += 1;
     }
-    if (row < footer_row) _ = area.borrowTextAt(0, row, "Filter and text inputs keep printable keys as text.", p.subtle);
+    if (row < footer_row) {
+        _ = area.borrowTextAt(
+            .{ .col = 0, .row = row },
+            "Filter and text inputs keep printable keys as text.",
+            p.subtle,
+        );
+    }
     ui.message_block.drawCenteredText(&area, footer_row, "Press any key to close", p.subtle);
 }
 
@@ -181,7 +198,7 @@ test "token paste is copied, masked and submitted as one field" {
     try terminal.init(56, 9);
     defer terminal.deinit();
     try state.viewSetup(&terminal.surface, display.Palette.init("blue"), true);
-    try terminal.expectCellText(2, 5, "*");
+    try terminal.expectCellText(.{ .col = 2, .row = 5 }, "*");
     state.clearToken();
     try std.testing.expect(try state.setupEvent(enter) == .none);
 }
@@ -193,6 +210,6 @@ test "menu selection animates the focused label while its shortcut keeps its own
     try ts.init(48, 12);
     defer ts.deinit();
     try state.viewMenuAnimated(&ts.surface, display.Palette.init("blue"), true, "invert", 0);
-    try std.testing.expect(ts.surface.readCell(13, 4).?.style.reverse);
-    try std.testing.expect(!ts.surface.readCell(35, 4).?.style.reverse);
+    try std.testing.expect(ts.surface.readCell(.{ .col = 13, .row = 4 }).?.style.reverse);
+    try std.testing.expect(!ts.surface.readCell(.{ .col = 35, .row = 4 }).?.style.reverse);
 }

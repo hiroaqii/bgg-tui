@@ -112,7 +112,12 @@ pub const State = struct {
 
     pub fn view(self: *const State, body: *chasen.Surface, p: display.Palette, store: *const config.Store, frame: u64) !void {
         var area = layout.listArea(body, store.list_width);
-        _ = try area.printAt(0, 0, p.title, "Hot Games ({s})", .{if (self.list.alphabetical) "name" else "rank"});
+        _ = try area.printAt(
+            .{ .col = 0, .row = 0 },
+            p.title,
+            "Hot Games ({s})",
+            .{if (self.list.alphabetical) "name" else "rank"},
+        );
         if (self.list.filtering and self.list.games.len != 0) layout.textField(&area, &self.list.filter, 4, "Filter: ", p.subtle);
         if (self.failure) |err| {
             layout.message(&area, "Could not load hot games.", @errorName(err), false);
